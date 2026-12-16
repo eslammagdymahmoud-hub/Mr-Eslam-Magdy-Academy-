@@ -1849,4 +1849,1487 @@
                               <i data-lucide="plus" class="w-3 h-3"></i>
                               <span>${t('درس هنا', 'Add Lesson')}</span>
                             </button>
-                            <button type="button" onclick="openUnitModal('${u.id}')" cla
+                            <button type="button" onclick="openUnitModal('${u.id}')" class="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 hover:bg-sky-100" title="Edit Unit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" onclick="deleteUnit('${u.id}')" class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 hover:bg-rose-100" title="Delete Unit"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                          </div>
+                        </div>
+
+                        ${isOpen ? `
+                          <div class="p-3.5 space-y-2 border-t border-slate-200 dark:border-slate-700">
+                            ${unitLessons.length === 0
+                              ? `<p class="text-xs text-slate-400 text-center py-3">${t('لا توجد دروس داخل هذه الوحدة بعد.', 'No lessons inside this unit yet.')}</p>`
+                              : unitLessons.map((les, idx) => `
+                                <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                                  <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-black flex items-center justify-center shrink-0">${idx + 1}</span>
+                                    <div class="min-w-0">
+                                      <p class="text-xs sm:text-sm font-extrabold truncate">${escapeHtml(les.titleAr)}</p>
+                                      <p class="text-[11px] text-slate-500">${(les.cards || []).length} ${t('كروت', 'Cards')} • ${(les.flashcards || []).length} ${t('مصطلحات', 'Terms')} • ${(les.questions || []).length} ${t('أسئلة', 'Questions')}</p>
+                                    </div>
+                                  </div>
+                                  <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="openQuestionsManagerModal('${les.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-extrabold">
+                                      ${t('الأسئلة', 'Questions')} (${(les.questions || []).length})
+                                    </button>
+                                    <button type="button" onclick="openSmartLessonModal('${les.id}')" class="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600" title="Edit Lesson"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                    <button type="button" onclick="deleteLesson('${les.id}')" class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600" title="Delete Lesson"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                  </div>
+                                </div>
+                              `).join('')
+                            }
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setContentStageFilter(stageId) {
+      ui.filterStageId = stageId;
+      ui.filterUnitId = 'all';
+      renderApp();
+    }
+
+    function toggleAllUnitAccordions(expand) {
+      state.units.forEach(u => { ui.expandedUnitIds[u.id] = expand; });
+      renderApp();
+    }
+
+    // --- Stage CRUD Modals ---
+    function openStageModal(stageId = null) {
+      if (!requireAdminPerm('content')) return;
+      const s = stageId ? state.stages.find(x => x.id === stageId) : null;
+      openModal(s ? t('تعديل المرحلة الدراسية', 'Edit Stage') : t('إضافة مرحلة دراسية جديدة', 'Add New Stage'), `
+        <form onsubmit="saveStageData(event, '${s ? s.id : ''}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">${t('اسم المرحلة بالعربي', 'Stage Name (Arabic)')}</label>
+            <input id="stg-ar" required value="${escapeHtml(s ? s.nameAr : '')}" placeholder="مثال: الأول الثانوي" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">${t('اسم المرحلة بالإنجليزي', 'Stage Name (English)')}</label>
+            <input id="stg-en" required value="${escapeHtml(s ? s.nameEn : '')}" placeholder="e.g. Sec 1" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${t('إلغاء', 'Cancel')}</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حفظ المرحلة', 'Save Stage')}</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function saveStageData(e, id) {
+      e.preventDefault();
+      if (!requireAdminPerm('content')) return;
+      const nameAr = document.getElementById('stg-ar').value.trim();
+      const nameEn = document.getElementById('stg-en').value.trim();
+      if (id) {
+        const s = state.stages.find(x => x.id === id);
+        if (s) { s.nameAr = nameAr; s.nameEn = nameEn; }
+      } else {
+        state.stages.push({ id: 'stg_' + Date.now(), nameAr, nameEn });
+      }
+      saveState(true);
+      closeModal();
+      showToast(tPlain('تم حفظ المرحلة الدراسية بنجاح.', 'Stage saved successfully.'));
+      renderApp();
+    }
+
+    function deleteStage(id) {
+      if (!requireAdminPerm('content')) return;
+      showConfirmModal(t('حذف المرحلة', 'Delete Stage'), tPlain('هل أنت متأكد من حذف هذه المرحلة؟ ستبقى الوحدات دون مرحلة حتى تعيد تعيينها.', 'Are you sure you want to delete this stage?'), () => {
+        state.stages = state.stages.filter(s => s.id !== id);
+        if (ui.filterStageId === id) ui.filterStageId = 'all';
+        saveState(true);
+        showToast(tPlain('تم حذف المرحلة.', 'Stage deleted.'));
+        renderApp();
+      });
+    }
+
+    // --- Unit CRUD Modals ---
+    function openUnitModal(unitId = null) {
+      if (!requireAdminPerm('content')) return;
+      const u = unitId ? state.units.find(x => x.id === unitId) : null;
+      openModal(u ? t('تعديل الوحدة', 'Edit Unit') : t('إضافة وحدة جديدة', 'Add New Unit'), `
+        <form onsubmit="saveUnitData(event, '${u ? u.id : ''}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">${t('المرحلة الدراسية', 'Academic Stage')}</label>
+            <select id="unit-stage" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              ${state.stages.map(s => `<option value="${s.id}" ${u && u.stageId === s.id ? 'selected' : ''}>${escapeHtml(s.nameAr)} (${escapeHtml(s.nameEn)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('عنوان الوحدة (عربي)', 'Unit Title (Arabic)')}</label>
+              <input id="unit-ar" required value="${escapeHtml(u ? u.titleAr : '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('عنوان الوحدة (إنجليزي)', 'Unit Title (English)')}</label>
+              <input id="unit-en" required value="${escapeHtml(u ? u.titleEn : '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">${t('وصف مختصر للوحدة', 'Short Description')}</label>
+            <textarea id="unit-desc" rows="2" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">${escapeHtml(u ? u.descAr : '')}</textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${t('إلغاء', 'Cancel')}</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حفظ الوحدة', 'Save Unit')}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveUnitData(e, id) {
+      e.preventDefault();
+      if (!requireAdminPerm('content')) return;
+      const data = {
+        stageId: document.getElementById('unit-stage').value,
+        titleAr: document.getElementById('unit-ar').value.trim(),
+        titleEn: document.getElementById('unit-en').value.trim(),
+        descAr: document.getElementById('unit-desc').value.trim(),
+        descEn: document.getElementById('unit-desc').value.trim()
+      };
+      if (id) {
+        const u = state.units.find(x => x.id === id);
+        if (u) Object.assign(u, data);
+      } else {
+        const newId = 'unit_' + Date.now();
+        state.units.push({ id: newId, ...data });
+        ui.expandedUnitIds[newId] = true;
+      }
+      saveState(true);
+      closeModal();
+      showToast(tPlain('تم حفظ الوحدة بنجاح.', 'Unit saved successfully.'));
+      renderApp();
+    }
+
+    function deleteUnit(id) {
+      if (!requireAdminPerm('content')) return;
+      showConfirmModal(t('حذف الوحدة', 'Delete Unit'), tPlain('سيتم حذف الوحدة وجميع الدروس المرتبطة بها. هل أنت متأكد؟', 'This will delete the unit and all its lessons. Continue?'), () => {
+        state.units = state.units.filter(u => u.id !== id);
+        state.lessons = state.lessons.filter(l => l.unitId !== id);
+        saveState(true);
+        showToast(tPlain('تم حذف الوحدة ودروسها.', 'Unit and its lessons deleted.'));
+        renderApp();
+      });
+    }
+
+    // --- Smart Lesson Builder & File Analyzer (Word, PDF, Excel, TXT/MD, Google Docs) ---
+    function serializeLessonToSmartText(les) {
+      if (!les) return '';
+      const parts = [];
+      (les.cards || []).forEach(c => {
+        let block = '';
+        if (c.titleAr) block += `## ${c.titleAr}\n`;
+        if (c.bodyAr) block += `${c.bodyAr}\n`;
+        if (c.code) block += '```\n' + c.code + '\n```\n';
+        parts.push(block.trim());
+      });
+      let out = parts.join('\n---\n');
+      if (les.flashcards && les.flashcards.length) {
+        out += '\n\n' + les.flashcards.map(f => `${f.term} :: ${f.definition}`).join('\n');
+      }
+      return out.trim();
+    }
+
+    function parseSmartLessonText(rawText) {
+      const flashcards = [];
+      const cleanLines = [];
+      let detectedStarterCode = '';
+
+      String(rawText || '').split(/\r?\n/).forEach(line => {
+        const trimmed = line.trim();
+        if (trimmed.includes('::') && !trimmed.startsWith('http')) {
+          const [term, ...rest] = trimmed.split('::');
+          const def = rest.join('::').trim();
+          if (term.trim() && def) {
+            flashcards.push({ term: term.trim(), definition: def });
+            return;
+          }
+        }
+        cleanLines.push(line);
+      });
+
+      const sections = cleanLines.join('\n').split(/\n\s*---\s*\n/).map(s => s.trim()).filter(Boolean);
+      const cards = sections.map((sec, idx) => {
+        let code = '';
+        const codeMatch = sec.match(/```[a-zA-Z]*\n?([\s\S]*?)```/);
+        let textOnly = sec;
+        if (codeMatch) {
+          code = codeMatch[1].trim();
+          if (!detectedStarterCode) detectedStarterCode = code;
+          textOnly = sec.replace(codeMatch[0], '').trim();
+        }
+        const lines = textOnly.split('\n').map(l => l.trim()).filter(Boolean);
+        let title = `بطاقة ${idx + 1}`;
+        let body = textOnly;
+        if (lines.length > 0 && (lines[0].startsWith('#') || lines[0].length < 85)) {
+          title = lines[0].replace(/^#+\s*/, '');
+          body = lines.slice(1).join('\n') || title;
+        }
+        return { titleAr: title, titleEn: title, bodyAr: body, bodyEn: body, code };
+      });
+
+      return { cards, flashcards, detectedStarterCode };
+    }
+
+    function openSmartLessonModal(lessonId = null, presetUnitId = null) {
+      if (!requireAdminPerm('content')) return;
+      if (state.units.length === 0) {
+        showToast(tPlain('أضف وحدة أولاً قبل إضافة درس.', 'Please add a unit first.'), 'warning');
+        return;
+      }
+      const les = lessonId ? state.lessons.find(l => l.id === lessonId) : null;
+      const defaultUnitId = les ? les.unitId : (presetUnitId || state.units[0].id);
+      const smartContent = les ? serializeLessonToSmartText(les) : '';
+
+      openModal(les ? t('تعديل الدرس', 'Edit Lesson') : t('إضافة / استيراد درس ذكي', 'Add / Smart Import Lesson'), `
+        <form onsubmit="saveLessonData(event, '${les ? les.id : ''}')" class="space-y-4">
+          <!-- Smart File & Google Docs Analyzer Bar -->
+          <div class="p-3.5 rounded-2xl bg-mint-50 dark:bg-slate-800/80 border border-mint-200 dark:border-slate-700 space-y-2.5">
+            <p class="text-xs font-extrabold text-mint-800 dark:text-mint-300 flex items-center gap-1.5">
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span>${t('المحلل التلقائي للملفات: ارفع Word أو PDF أو Excel أو TXT أو رابط Google Doc لتجهيز الدرس تلقائياً:', 'Auto File Analyzer: Upload Word, PDF, Excel, TXT or paste Google Doc URL:')}</span>
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="px-3.5 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs font-extrabold cursor-pointer flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="file-up" class="w-4 h-4"></i>
+                <span>${t('رفع ملف درس (Word/PDF/Excel/TXT)', 'Upload Lesson File')}</span>
+                <input type="file" accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md" onchange="analyzeLessonFile(event)" class="hidden" />
+              </label>
+              <div class="flex-1 flex items-center gap-1.5 min-w-[220px]">
+                <input id="gdoc-url-input" type="url" placeholder="https://docs.google.com/document/d/..." class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+                <button type="button" onclick="importLessonFromGoogleDoc()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shrink-0">${t('سحب Google Doc', 'Fetch Doc')}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('الوحدة', 'Unit')}</label>
+              <select id="les-unit" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                ${state.units.map(u => `<option value="${u.id}" ${u.id === defaultUnitId ? 'selected' : ''}>${escapeHtml(u.titleAr)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('نوع المعمل المرتبط', 'Code Lab Type')}</label>
+              <select id="les-lab-type" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                <option value="python" ${(!les || les.labType === 'python') ? 'selected' : ''}>Python 3 (IDLE)</option>
+                <option value="web" ${(les && les.labType === 'web') ? 'selected' : ''}>HTML / CSS / JS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('عنوان الدرس (عربي)', 'Lesson Title (Arabic)')}</label>
+              <input id="les-ar" required value="${escapeHtml(les ? les.titleAr : '')}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('عنوان الدرس (إنجليزي)', 'Lesson Title (English)')}</label>
+              <input id="les-en" required value="${escapeHtml(les ? les.titleEn : '')}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1">
+              ${t('محتوى الدرس الذكي (افصل البطاقات بـ --- ، المصطلحات بـ :: ، والأكواد بـ ```)', 'Smart Lesson Body (Separate cards with ---, flashcards with ::, code with ```)')}
+            </label>
+            <textarea id="les-smart-body" rows="7" placeholder="## عنوان البطاقة الأولى&#10;شرح مبسط للدرس...&#10;\`\`\`&#10;print('Hello')&#10;\`\`\`&#10;---&#10;Variable :: حاوية لتخزين البيانات" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed">${escapeHtml(smartContent)}</textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1">${t('الكود الافتراضي في المعمل (Starter Code)', 'Starter Code for Lab')}</label>
+            <textarea id="les-starter-code" dir="ltr" rows="3" class="w-full p-3 rounded-xl bg-slate-950 text-emerald-300 font-code text-xs">${escapeHtml(les ? (les.starterCode || '') : '')}</textarea>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${t('إلغاء', 'Cancel')}</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs font-black">${t('حفظ الدرس', 'Save Lesson')}</button>
+          </div>
+        </form>
+      `, 'max-w-3xl');
+    }
+
+    async function analyzeLessonFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
+      const ext = file.name.split('.').pop().toLowerCase();
+      let extractedText = '';
+
+      try {
+        if (ext === 'docx' && typeof mammoth !== 'undefined') {
+          const ab = await file.arrayBuffer();
+          const res = await mammoth.extractRawText({ arrayBuffer: ab });
+          extractedText = res.value || '';
+        } else if (ext === 'pdf' && typeof pdfjsLib !== 'undefined') {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const ab = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+          const pages = [];
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            pages.push(content.items.map(i => i.str).join(' '));
+          }
+          extractedText = pages.join('\n---\n');
+        } else if (['xlsx', 'xls', 'csv'].includes(ext) && typeof XLSX !== 'undefined') {
+          const ab = await file.arrayBuffer();
+          const wb = XLSX.read(ab, { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+          extractedText = rows.map(r => r.filter(Boolean).join(' :: ')).filter(Boolean).join('\n');
+        } else {
+          extractedText = await file.text();
+        }
+
+        const cleanName = file.name.replace(/\.[^.]+$/, '');
+        const arEl = document.getElementById('les-ar');
+        const enEl = document.getElementById('les-en');
+        const bodyEl = document.getElementById('les-smart-body');
+        const labEl = document.getElementById('les-lab-type');
+
+        if (arEl && !arEl.value.trim()) arEl.value = cleanName;
+        if (enEl && !enEl.value.trim()) enEl.value = cleanName;
+        if (bodyEl) bodyEl.value = extractedText.trim();
+        if (labEl && /<html|<body|<div|<h1>/i.test(extractedText)) labEl.value = 'web';
+
+        showToast(tPlain('تم تحليل الملف وتجهيز الدرس! راجعه ثم اضغط "حفظ الدرس".', 'File analyzed! Review and click Save Lesson.'));
+      } catch {
+        showToast(tPlain('تعذر قراءة الملف. تأكد أنه ملف Word/PDF/Excel/TXT سليم.', 'Could not parse file.'), 'error');
+      }
+    }
+
+    async function importLessonFromGoogleDoc() {
+      const url = (document.getElementById('gdoc-url-input')?.value || '').trim();
+      const match = url.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+      if (!match) {
+        showToast(tPlain('الرابط غير صالح. ضع رابط Google Doc صحيح.', 'Invalid Google Doc URL.'), 'warning');
+        return;
+      }
+      const exportUrl = `https://docs.google.com/document/d/${match[1]}/export?format=txt`;
+      try {
+        const res = await fetch(exportUrl);
+        if (!res.ok) throw new Error('Fetch failed');
+        const text = await res.text();
+        const bodyEl = document.getElementById('les-smart-body');
+        if (bodyEl) bodyEl.value = text.trim();
+        showToast(tPlain('تم سحب محتوى Google Doc بنجاح!', 'Google Doc fetched successfully!'));
+      } catch {
+        showToast(tPlain('تأكد أن ملف Google Doc مشارك للجميع (Anyone with link can view).', 'Ensure Google Doc is shared as Anyone with link can view.'), 'error');
+      }
+    }
+
+    function saveLessonData(e, id) {
+      e.preventDefault();
+      if (!requireAdminPerm('content')) return;
+      const unitId = document.getElementById('les-unit').value;
+      const labType = document.getElementById('les-lab-type').value;
+      const titleAr = document.getElementById('les-ar').value.trim();
+      const titleEn = document.getElementById('les-en').value.trim();
+      const smartBody = document.getElementById('les-smart-body').value;
+      const starterCodeInput = document.getElementById('les-starter-code').value.trim();
+
+      const parsed = parseSmartLessonText(smartBody);
+      const starterCode = starterCodeInput || parsed.detectedStarterCode || '';
+
+      if (id) {
+        const les = state.lessons.find(l => l.id === id);
+        if (les) {
+          les.unitId = unitId;
+          les.labType = labType;
+          les.titleAr = titleAr;
+          les.titleEn = titleEn;
+          les.cards = parsed.cards;
+          les.flashcards = parsed.flashcards;
+          les.starterCode = starterCode;
+        }
+      } else {
+        state.lessons.push({
+          id: 'les_' + Date.now(),
+          unitId,
+          labType,
+          titleAr,
+          titleEn,
+          cards: parsed.cards,
+          flashcards: parsed.flashcards,
+          starterCode,
+          questions: []
+        });
+      }
+      ui.expandedUnitIds[unitId] = true;
+      saveState(true);
+      closeModal();
+      showToast(tPlain('تم حفظ الدرس بنجاح!', 'Lesson saved successfully!'));
+      renderApp();
+    }
+
+    function deleteLesson(id) {
+      if (!requireAdminPerm('content')) return;
+      showConfirmModal(t('حذف الدرس', 'Delete Lesson'), tPlain('هل أنت متأكد من حذف هذا الدرس وأسئلته؟', 'Delete this lesson and its questions?'), () => {
+        state.lessons = state.lessons.filter(l => l.id !== id);
+        saveState(true);
+        showToast(tPlain('تم حذف الدرس.', 'Lesson deleted.'));
+        renderApp();
+      });
+    }
+
+    // --- Questions Manager & Bulk Importer ---
+    function openQuestionsManagerModal(lessonId) {
+      if (!requireAdminPerm('content')) return;
+      const les = state.lessons.find(l => l.id === lessonId);
+      if (!les) return;
+      const qs = les.questions || [];
+
+      openModal(`${t('إدارة أسئلة:', 'Manage Questions:')} ${escapeHtml(les.titleAr)}`, `
+        <div class="space-y-5">
+          <!-- Bulk Paste & Excel Importer -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs font-black text-mint-700 dark:text-mint-300">${t('استيراد ذكي لعشرات الأسئلة دفعة واحدة (لصق أو Excel)', 'Smart Bulk Question Importer (Paste or Excel)')}</p>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="downloadQuestionsExcelTemplate()" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">${t('قالب Excel', 'Excel Template')}</button>
+                <label class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-[11px] font-bold cursor-pointer">
+                  ${t('رفع Excel', 'Upload Excel')}
+                  <input type="file" accept=".xlsx,.xls,.csv" onchange="importQuestionsFromExcel(event, '${les.id}')" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <textarea id="bulk-q-text" rows="4" placeholder="1. ما هي دالة الطباعة في بايثون؟&#10;a) input()&#10;b) *print()&#10;c) scan()&#10;&#10;2. لغة بايثون سهلة التعلم [True]&#10;&#10;3. عرّف المتغير [Keywords: ذاكرة, تخزين, قيمة]" class="w-full p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed"></textarea>
+            <button type="button" onclick="parseAndAddBulkQuestions('${les.id}')" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs font-extrabold">${t('تحليل وإضافة الأسئلة الآن', 'Parse & Add Questions')}</button>
+          </div>
+
+          <!-- Existing Questions List -->
+          <div class="space-y-2">
+            <h4 class="text-xs font-black text-slate-500">${t('الأسئلة الحالية', 'Current Questions')} (${qs.length})</h4>
+            ${qs.length === 0
+              ? `<p class="text-xs text-slate-400 text-center py-4">${t('لا توجد أسئلة بعد.', 'No questions yet.')}</p>`
+              : qs.map((q, idx) => `
+                <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-start justify-between gap-2">
+                  <div class="text-xs space-y-1">
+                    <p class="font-extrabold"><span class="text-mint-600">${idx + 1}.</span> ${escapeHtml(q.promptAr)}</p>
+                    <p class="text-[11px] text-slate-500 uppercase font-bold">${q.type} ${q.type === 'mcq' ? `• ✓ ${escapeHtml((q.options || [])[q.correctIndex] || '')}` : q.type === 'tf' ? `• ✓ ${q.correctBool ? 'True' : 'False'}` : `• Keywords: ${(q.keywords || []).join(', ')}`}</p>
+                  </div>
+                  <button type="button" onclick="deleteQuestion('${les.id}', '${q.id}')" class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              `).join('')
+            }
+          </div>
+        </div>
+      `, 'max-w-3xl');
+    }
+
+    function parseAndAddBulkQuestions(lessonId) {
+      const les = state.lessons.find(l => l.id === lessonId);
+      const raw = (document.getElementById('bulk-q-text')?.value || '').trim();
+      if (!les || !raw) return;
+
+      const blocks = raw.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+      let added = 0;
+
+      blocks.forEach(block => {
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return;
+        const first = lines[0].replace(/^\d+[\.\)\-]\s*/, '');
+
+        // True / False detection
+        if (/\[(true|صح)\]/i.test(first) || /\[(false|خطأ)\]/i.test(first)) {
+          const isTrue = /\[(true|صح)\]/i.test(first);
+          const prompt = first.replace(/\[(true|false|صح|خطأ)\]/gi, '').trim();
+          les.questions.push({ id: 'q_' + Date.now() + '_' + added, type: 'tf', promptAr: prompt, promptEn: prompt, correctBool: isTrue });
+          added++;
+          return;
+        }
+
+        // Written detection
+        const kwMatch = block.match(/\[keywords?\s*:\s*([^\]]+)\]/i);
+        if (kwMatch) {
+          const prompt = first.replace(/\[keywords?\s*:\s*[^\]]+\]/i, '').trim();
+          const keywords = kwMatch[1].split(/[,،]/).map(k => k.trim()).filter(Boolean);
+          les.questions.push({ id: 'q_' + Date.now() + '_' + added, type: 'written', promptAr: prompt, promptEn: prompt, keywords });
+          added++;
+          return;
+        }
+
+        // MCQ detection
+        if (lines.length >= 3) {
+          let correctIndex = 0;
+          const options = lines.slice(1).map((optLine, i) => {
+            let clean = optLine.replace(/^[a-dأ-د][\.\)\-]\s*/i, '').trim();
+            if (clean.includes('*')) {
+              correctIndex = i;
+              clean = clean.replace(/\*/g, '').trim();
+            }
+            return clean;
+          });
+          les.questions.push({ id: 'q_' + Date.now() + '_' + added, type: 'mcq', promptAr: first, promptEn: first, options, correctIndex });
+          added++;
+        }
+      });
+
+      if (added > 0) {
+        saveState(true);
+        showToast(tPlain(`تم استيراد ${added} سؤال بنجاح!`, `Imported ${added} questions!`));
+        openQuestionsManagerModal(lessonId);
+        renderApp();
+      } else {
+        showToast(tPlain('تأكد من تنسيق الأسئلة (افصل بين كل سؤال بسطر فارغ).', 'Check question formatting (separate questions with a blank line).'), 'warning');
+      }
+    }
+
+    function downloadQuestionsExcelTemplate() {
+      if (typeof XLSX === 'undefined') return;
+      const rows = [
+        ['Type (mcq/tf/written)', 'Question', 'Option 1', 'Option 2', 'Option 3', 'Option 4', 'Correct (1-4 / true / false / keywords)'],
+        ['mcq', 'ما هي دالة الطباعة في بايثون؟', 'input()', 'print()', 'scan()', 'show()', '2'],
+        ['tf', 'لغة بايثون تدعم البرمجة كائنية التوجه', '', '', '', '', 'true'],
+        ['written', 'عرّف الخوارزمية', '', '', '', '', 'خطوات, مرتبة, حل, مشكلة']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Questions');
+      XLSX.writeFile(wb, 'ICT_Questions_Template.xlsx');
+    }
+
+    async function importQuestionsFromExcel(e, lessonId) {
+      const file = e.target.files[0];
+      const les = state.lessons.find(l => l.id === lessonId);
+      if (!file || !les || typeof XLSX === 'undefined') return;
+      e.target.value = '';
+      try {
+        const ab = await file.arrayBuffer();
+        const wb = XLSX.read(ab, { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        let added = 0;
+        rows.slice(1).forEach((r, idx) => {
+          const type = String(r[0] || '').trim().toLowerCase();
+          const prompt = String(r[1] || '').trim();
+          if (!prompt) return;
+          if (type === 'mcq') {
+            const options = [r[2], r[3], r[4], r[5]].map(x => String(x || '').trim()).filter(Boolean);
+            const cIdx = Math.max(0, (parseInt(r[6], 10) || 1) - 1);
+            les.questions.push({ id: 'qx_' + Date.now() + '_' + idx, type: 'mcq', promptAr: prompt, promptEn: prompt, options, correctIndex: cIdx });
+            added++;
+          } else if (type === 'tf') {
+            const cBool = /true|صح|1/i.test(String(r[6] || 'true'));
+            les.questions.push({ id: 'qx_' + Date.now() + '_' + idx, type: 'tf', promptAr: prompt, promptEn: prompt, correctBool: cBool });
+            added++;
+          } else if (type === 'written') {
+            const keywords = String(r[6] || '').split(/[,،]/).map(k => k.trim()).filter(Boolean);
+            les.questions.push({ id: 'qx_' + Date.now() + '_' + idx, type: 'written', promptAr: prompt, promptEn: prompt, keywords });
+            added++;
+          }
+        });
+        saveState(true);
+        showToast(tPlain(`تم استيراد ${added} سؤال من Excel!`, `Imported ${added} questions from Excel!`));
+        openQuestionsManagerModal(lessonId);
+        renderApp();
+      } catch {
+        showToast(tPlain('تعذر قراءة ملف Excel.', 'Could not read Excel file.'), 'error');
+      }
+    }
+
+    function deleteQuestion(lessonId, qId) {
+      const les = state.lessons.find(l => l.id === lessonId);
+      if (!les) return;
+      les.questions = (les.questions || []).filter(q => q.id !== qId);
+      saveState(true);
+      openQuestionsManagerModal(lessonId);
+      renderApp();
+    }
+
+    // =========================================================================
+    // 12. ADMIN TAB 2: STUDENTS GENERATOR, EXCEL IMPORT & SMART WHATSAPP DISPATCH
+    // =========================================================================
+    function renderAdminStudentsTab() {
+      const selectedCount = state.students.filter(s => selectedStudentIds.has(s.id)).length;
+      const allSelected = state.students.length > 0 && selectedCount === state.students.length;
+
+      return `
+        <div class="space-y-5">
+          <!-- Student Account Generator Card -->
+          <form onsubmit="handleBulkGenerateAccounts(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-sm">
+            <h3 class="text-base font-black flex items-center gap-2">
+              <i data-lucide="user-plus" class="w-5 h-5 text-mint-600"></i>
+              <span>${t('مولّد حسابات الطلاب الذكي (مع أرقام الواتساب واستيراد Excel)', 'Smart Student Generator (Names, Phones & Excel Import)')}</span>
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold mb-1">${t('المرحلة الدراسية', 'Stage')}</label>
+                <select id="gen-stage" onchange="refreshGenUnitsChecklist()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                  ${state.stages.map(s => `<option value="${s.id}">${escapeHtml(s.nameAr)} (${escapeHtml(s.nameEn)})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">${t('عدد الحسابات (في حالة التوليد العشوائي)', 'Count (if no names pasted)')}</label>
+                <input id="gen-count" type="number" min="1" max="200" value="5" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">${t('مدة الصلاحية (بالأيام)', 'Validity (Days)')}</label>
+                <input id="gen-days" type="number" min="1" max="365" value="30" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+              </div>
+            </div>
+
+            <!-- Excel / CSV Smart Import Bar -->
+            <div class="p-3.5 rounded-2xl bg-mint-50/80 dark:bg-slate-800/70 border border-mint-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2.5">
+              <div class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-mint-600 shrink-0"></i>
+                <span>${t('الصق الأسماء والأرقام كلٌ في خانته، أو الصق عمودين معاً من Excel، أو ارفع ملف Excel / CSV:', 'Paste Names & Phones separately, paste 2 Excel columns, or upload Excel/CSV:')}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="downloadStudentsImportTemplate()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-mint-500 text-[11px] font-extrabold flex items-center gap-1">
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-sky-600"></i>
+                  <span>${t('تحميل قالب Excel', 'Excel Template')}</span>
+                </button>
+                <label class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold cursor-pointer flex items-center gap-1 shadow-sm">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>${t('رفع ملف Excel / CSV', 'Upload Excel / CSV')}</span>
+                  <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFromExcel(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <!-- Separate Side-by-Side Inputs for Names & WhatsApp Numbers -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold flex items-center gap-1.5">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-mint-600"></i>
+                    <span>${t('قائمة أسماء الطلاب (اسم في كل سطر)', 'Student Names (One per line)')}</span>
+                  </label>
+                  <span id="gen-names-count" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-black text-mint-600">0</span>
+                </div>
+                <textarea id="gen-names" rows="5" oninput="updateGenCounts()" onpaste="handleSmartNamesPaste(event)" placeholder="أحمد محمد&#10;سارة علي&#10;يوسف خالد" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-mint-500"></textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold flex items-center gap-1.5">
+                    <i data-lucide="phone" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>${t('أرقام الواتساب (رقم في كل سطر بنفس الترتيب)', 'WhatsApp Numbers (One per line, same order)')}</span>
+                  </label>
+                  <span id="gen-phones-count" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-black text-emerald-600">0</span>
+                </div>
+                <textarea id="gen-phones" rows="5" dir="ltr" oninput="updateGenCounts()" placeholder="01012345678&#10;01123456789&#10;01234567890" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+              </div>
+            </div>
+
+            <!-- Allowed Units Checkboxes -->
+            <div>
+              <label class="block text-xs font-bold mb-1.5">${t('الوحدات المسموحة (اتركها فارغة لفتح كل وحدات المرحلة)', 'Allowed Units (Leave unchecked to allow all stage units)')}</label>
+              <div id="gen-units-container" class="flex flex-wrap gap-2">
+                ${state.units.map(u => `
+                  <label class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" name="gen_units" value="${u.id}" class="accent-mint-600" />
+                    <span>${escapeHtml(u.titleAr)}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <button type="submit" class="px-6 py-3 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs sm:text-sm font-black shadow-md flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>${t('توليد الحسابات الآن', 'Generate Accounts Now')}</span>
+              </button>
+              ${lastGeneratedBatch.length > 0 ? `
+                <button type="button" onclick="openWhatsAppDispatchModal('batch')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                  <span>${t(`إرسال آخر دفعة (${lastGeneratedBatch.length}) عبر واتساب`, `Send Last Batch (${lastGeneratedBatch.length}) via WhatsApp`)}</span>
+                </button>
+              ` : ''}
+            </div>
+          </form>
+
+          <!-- Students Table & Bulk WhatsApp / Export Actions -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <h3 class="text-base font-black">${t('جدول حسابات الطلاب', 'Student Accounts')} (${state.students.length})</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openWhatsAppDispatchModal('selected')" ${selectedCount === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${selectedCount > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'}">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i>
+                  <span>${t(`إرسال للمحددين (${selectedCount})`, `Send Selected (${selectedCount})`)}</span>
+                </button>
+                <button type="button" onclick="openWhatsAppDispatchModal('all')" ${state.students.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                  <span>${t('إرسال للكل', 'Send All')}</span>
+                </button>
+                <button type="button" onclick="exportStudentsExcel()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-extrabold">Excel</button>
+                <button type="button" onclick="exportStudentsWord()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-extrabold">Word</button>
+                <button type="button" onclick="copyStudentsForSheets()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-extrabold">Google Sheets</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-start border-collapse min-w-[780px]">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <th class="py-2.5 px-2 w-9">
+                      <input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllStudents(this.checked)" class="accent-mint-600 w-4 h-4 cursor-pointer" />
+                    </th>
+                    <th class="py-2.5 px-2">${t('الطالب', 'Student')}</th>
+                    <th class="py-2.5 px-2">${t('رقم الواتساب', 'WhatsApp')}</th>
+                    <th class="py-2.5 px-2">${t('المرحلة', 'Stage')}</th>
+                    <th class="py-2.5 px-2">${t('بيانات الدخول', 'Credentials')}</th>
+                    <th class="py-2.5 px-2">${t('الجهاز والحالة', 'Device & Status')}</th>
+                    <th class="py-2.5 px-2 text-end">${t('إجراءات', 'Actions')}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  ${state.students.length === 0
+                    ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">${t('لم يتم توليد أي حسابات طلاب بعد.', 'No student accounts generated yet.')}</td></tr>`
+                    : state.students.map(s => {
+                        const stg = state.stages.find(x => x.id === s.stageId);
+                        const daysLeft = s.expiresAt ? Math.max(0, Math.ceil((s.expiresAt - Date.now()) / 86400000)) : 0;
+                        return `
+                          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                            <td class="py-3 px-2">
+                              <input type="checkbox" ${selectedStudentIds.has(s.id) ? 'checked' : ''} onchange="toggleSelectStudent('${s.id}', this.checked)" class="accent-mint-600 w-4 h-4 cursor-pointer" />
+                            </td>
+                            <td class="py-3 px-2 font-extrabold">${escapeHtml(s.name)}</td>
+                            <td class="py-3 px-2">
+                              <div class="flex items-center gap-1.5">
+                                <span dir="ltr" class="font-mono text-[11px] ${s.phone ? 'text-emerald-600 font-bold' : 'text-slate-400'}">${s.phone ? escapeHtml(s.phone) : t('غير مسجل', 'None')}</span>
+                                <button type="button" onclick="openEditPhoneModal('${s.id}')" class="text-sky-600 hover:text-sky-700" title="Edit Phone"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                              </div>
+                            </td>
+                            <td class="py-3 px-2">${stg ? escapeHtml(stg.nameAr) : '-'}</td>
+                            <td class="py-3 px-2 font-mono text-[11px]" dir="ltr">
+                              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(s.username)}</span> /
+                              <span class="px-1.5 py-0.5 rounded bg-mint-50 dark:bg-mint-950 text-mint-700 dark:text-mint-300 font-bold">${escapeHtml(s.password)}</span>
+                            </td>
+                            <td class="py-3 px-2">
+                              <div class="flex flex-wrap items-center gap-1">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-black ${s.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-700'}">${s.active ? `${daysLeft}d` : t('موقوف', 'Suspended')}</span>
+                                ${s.activeDeviceId ? `<button type="button" onclick="resetStudentDevice('${s.id}')" class="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[10px] font-black" title="Unlock Device">${t('فك القفل 🔓', 'Unlock 🔓')}</button>` : `<span class="text-[10px] text-slate-400">${t('جهاز حر', 'Free')}</span>`}
+                              </div>
+                            </td>
+                            <td class="py-3 px-2 text-end">
+                              <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="sendSingleStudentWA('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold flex items-center gap-1">
+                                  <i data-lucide="send" class="w-3 h-3"></i>
+                                  <span>${t('إرسال لرقمه', 'WhatsApp')}</span>
+                                </button>
+                                <button type="button" onclick="toggleStudentActive('${s.id}')" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200" title="Suspend/Activate">
+                                  <i data-lucide="${s.active ? 'pause' : 'play'}" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="deleteStudent('${s.id}')" class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600" title="Delete">
+                                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateGenCounts() {
+      const namesEl = document.getElementById('gen-names');
+      const phonesEl = document.getElementById('gen-phones');
+      const ncEl = document.getElementById('gen-names-count');
+      const pcEl = document.getElementById('gen-phones-count');
+      if (namesEl && ncEl) ncEl.textContent = String(namesEl.value.split('\n').map(s => s.trim()).filter(Boolean).length);
+      if (phonesEl && pcEl) pcEl.textContent = String(phonesEl.value.split('\n').map(s => normalizePhoneDigits(s)).filter(Boolean).length);
+    }
+
+    function handleSmartNamesPaste(e) {
+      const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      if (!pasted.includes('\t')) return;
+      e.preventDefault();
+      const rows = pasted.split(/\r?\n/).map(r => r.trim()).filter(Boolean);
+      const namesOut = [];
+      const phonesOut = [];
+      rows.forEach(row => {
+        const cols = row.split('\t').map(c => c.trim());
+        const phoneCol = cols.find(c => normalizePhoneDigits(c).length >= 9);
+        const nameCol = cols.find(c => c !== phoneCol && c.length > 0) || cols[0] || '';
+        if (nameCol || phoneCol) {
+          namesOut.push(nameCol);
+          phonesOut.push(phoneCol ? normalizePhoneDigits(phoneCol) : '');
+        }
+      });
+      const namesEl = document.getElementById('gen-names');
+      const phonesEl = document.getElementById('gen-phones');
+      if (namesEl) namesEl.value = (namesEl.value.trim() ? namesEl.value.trim() + '\n' : '') + namesOut.join('\n');
+      if (phonesEl) phonesEl.value = (phonesEl.value.trim() ? phonesEl.value.trim() + '\n' : '') + phonesOut.join('\n');
+      updateGenCounts();
+      showToast(tPlain(`تم فصل ${namesOut.length} اسم ورقم تلقائياً في الخانتين!`, `Auto-split ${namesOut.length} names & phones!`));
+    }
+
+    function downloadStudentsImportTemplate() {
+      if (typeof XLSX === 'undefined') return;
+      const rows = [
+        ['الاسم (Student Name)', 'رقم الواتساب (WhatsApp Phone)'],
+        ['أحمد محمد', '01012345678'],
+        ['سارة علي', '01123456789'],
+        ['يوسف خالد', '01234567890']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 26 }, { wch: 24 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Students');
+      XLSX.writeFile(wb, 'ICT_Students_Import_Template.xlsx');
+    }
+
+    async function importStudentsFromExcel(e) {
+      if (!requireAdminPerm('students')) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
+      if (typeof XLSX === 'undefined') {
+        showToast(tPlain('مكتبة قراءة Excel غير محملة حالياً.', 'Excel library not loaded.'), 'error');
+        return;
+      }
+      try {
+        const ab = await file.arrayBuffer();
+        const wb = XLSX.read(ab, { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false });
+        const namesOut = [];
+        const phonesOut = [];
+        rows.forEach((row, idx) => {
+          if (!Array.isArray(row)) return;
+          const cells = row.map(c => String(c ?? '').trim()).filter(Boolean);
+          if (!cells.length) return;
+          if (idx === 0 && cells.some(c => /^(name|student|phone|whatsapp|mobile|الاسم|اسم|رقم|الهاتف|الواتساب|واتس|تليفون)/i.test(c))) return;
+          let phoneCell = cells.find(c => {
+            const digits = normalizePhoneDigits(c);
+            return digits.length >= 9 && digits.length <= 15 && !/[a-zA-Z\u0600-\u06FF]/.test(c.replace(/[٠-٩]/g, ''));
+          }) || '';
+          let nameCell = cells.find(c => c !== phoneCell && /[a-zA-Z\u0600-\u06FF]/.test(c.replace(/[٠-٩]/g, ''))) || '';
+          if (!nameCell && !phoneCell) { nameCell = cells[0] || ''; phoneCell = cells[1] || ''; }
+          if (nameCell || phoneCell) {
+            namesOut.push(nameCell);
+            phonesOut.push(normalizePhoneDigits(phoneCell));
+          }
+        });
+        if (!namesOut.length) {
+          showToast(tPlain('لم يتم العثور على أسماء أو أرقام في الملف.', 'No names or phones found.'), 'warning');
+          return;
+        }
+        const namesEl = document.getElementById('gen-names');
+        const phonesEl = document.getElementById('gen-phones');
+        if (namesEl) namesEl.value = namesOut.join('\n');
+        if (phonesEl) phonesEl.value = phonesOut.join('\n');
+        updateGenCounts();
+        showToast(tPlain(`تم استيراد ${namesOut.length} اسم و ${phonesOut.filter(Boolean).length} رقم! راجعهم ثم اضغط توليد.`, `Imported ${namesOut.length} names & ${phonesOut.filter(Boolean).length} phones!`));
+      } catch {
+        showToast(tPlain('تعذر قراءة الملف. تأكد أنه ملف Excel أو CSV سليم.', 'Failed to read Excel/CSV file.'), 'error');
+      }
+    }
+
+    function handleBulkGenerateAccounts(e) {
+      e.preventDefault();
+      if (!requireAdminPerm('students')) return;
+      const stageId = document.getElementById('gen-stage').value;
+      const count = Math.min(200, Math.max(1, parseInt(document.getElementById('gen-count').value, 10) || 1));
+      const days = Math.min(365, Math.max(1, parseInt(document.getElementById('gen-days').value, 10) || 30));
+      const namesLines = (document.getElementById('gen-names')?.value || '').split('\n').map(l => l.trim());
+      const phonesLines = (document.getElementById('gen-phones')?.value || '').split('\n').map(l => normalizePhoneDigits(l));
+      const allowedUnitIds = Array.from(document.querySelectorAll('input[name="gen_units"]:checked')).map(cb => cb.value);
+
+      const hasInput = namesLines.some(Boolean) || phonesLines.some(Boolean);
+      const expiresAt = Date.now() + days * 86400000;
+      const entries = [];
+
+      if (hasInput) {
+        const total = Math.max(namesLines.length, phonesLines.length);
+        for (let i = 0; i < total; i++) {
+          const n = namesLines[i] || '';
+          const p = phonesLines[i] || '';
+          if (!n && !p) continue;
+          entries.push({ name: n || `Student ${state.students.length + entries.length + 1}`, phone: p });
+        }
+      } else {
+        for (let i = 0; i < count; i++) {
+          entries.push({ name: `Student ${state.students.length + i + 1}`, phone: '' });
+        }
+      }
+
+      const batch = entries.map((entry, idx) => {
+        const randNum = Math.floor(1000 + Math.random() * 9000);
+        const cleanSlug = entry.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || 'ict';
+        const stu = {
+          id: 'stu_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+          name: entry.name,
+          phone: entry.phone,
+          username: `${cleanSlug}${randNum}`,
+          password: 'ICT' + Math.floor(1000 + Math.random() * 9000),
+          stageId,
+          allowedUnitIds,
+          active: true,
+          activeDeviceId: null,
+          createdAt: Date.now(),
+          expiresAt
+        };
+        state.students.unshift(stu);
+        return stu;
+      });
+
+      lastGeneratedBatch = batch;
+      saveState(true);
+      showToast(tPlain(`تم توليد ${batch.length} حساب طالب بنجاح!`, `Generated ${batch.length} student accounts!`));
+      renderApp();
+    }
+
+    function toggleSelectStudent(id, checked) {
+      if (checked) selectedStudentIds.add(id);
+      else selectedStudentIds.delete(id);
+      renderApp();
+    }
+
+    function toggleSelectAllStudents(checked) {
+      selectedStudentIds.clear();
+      if (checked) state.students.forEach(s => selectedStudentIds.add(s.id));
+      renderApp();
+    }
+
+    function openEditPhoneModal(id) {
+      if (!requireAdminPerm('students')) return;
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      openModal(t('تعديل رقم الواتساب', 'Edit WhatsApp Number'), `
+        <form onsubmit="saveStudentPhone(event, '${s.id}')" class="space-y-4">
+          <p class="text-xs font-bold text-slate-500">${escapeHtml(s.name)}</p>
+          <input id="edit-stu-phone" dir="ltr" value="${escapeHtml(s.phone || '')}" placeholder="01012345678" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold" />
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${t('إلغاء', 'Cancel')}</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حفظ الرقم', 'Save')}</button>
+          </div>
+        </form>
+      `, 'max-w-sm');
+    }
+
+    function saveStudentPhone(e, id) {
+      e.preventDefault();
+      if (!requireAdminPerm('students')) return;
+      const s = state.students.find(x => x.id === id);
+      if (s) {
+        s.phone = normalizePhoneDigits(document.getElementById('edit-stu-phone').value || '');
+        saveState(true);
+        showToast(tPlain('تم حفظ رقم الواتساب بنجاح.', 'WhatsApp number saved.'));
+      }
+      closeModal();
+      renderApp();
+    }
+
+    function buildStudentCredentialsMessage(s) {
+      const link = window.location.href.split('#')[0];
+      return `أهلاً بك يا ${s.name} في ${state.branding.academyName} 🚀\n\nبيانات الدخول الخاصة بك:\n• الرابط: ${link}\n• اسم المستخدم: ${s.username}\n• كلمة المرور: ${s.password}\n\nبالتوفيق والتفوق دائماً!`;
+    }
+
+    function sendSingleStudentWA(id) {
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      if (!s.phone) {
+        showToast(tPlain('لم يتم تسجيل رقم واتساب لهذا الطالب بعد؛ سيتم فتح واتساب لاختيار جهة الاتصال.', 'No phone saved; WhatsApp will let you pick a contact.'), 'warning');
+      }
+      launchWhatsApp(s.phone, buildStudentCredentialsMessage(s));
+    }
+
+    function openWhatsAppDispatchModal(mode) {
+      if (mode === 'selected') {
+        waDispatchList = state.students.filter(s => selectedStudentIds.has(s.id));
+      } else if (mode === 'batch') {
+        waDispatchList = [...lastGeneratedBatch];
+      } else {
+        waDispatchList = [...state.students];
+      }
+      if (!waDispatchList.length) {
+        showToast(tPlain('لا يوجد طلاب محددون للإرسال.', 'No students selected.'), 'warning');
+        return;
+      }
+      waDispatchSentSet = new Set();
+      renderWhatsAppDispatchModal();
+    }
+
+    function renderWhatsAppDispatchModal() {
+      const nextIdx = waDispatchList.findIndex(s => !waDispatchSentSet.has(s.id));
+      openModal(t(`إرسال بيانات الدخول عبر واتساب (${waDispatchSentSet.size}/${waDispatchList.length})`, `WhatsApp Dispatch (${waDispatchSentSet.size}/${waDispatchList.length})`), `
+        <div class="space-y-4">
+          <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+              ${t('يتم الإرسال في نافذة واتساب واحدة موحدة لكل طالب على رقمه المسجل بدون فتح تبويبات مكررة.', 'Sends in a single reused WhatsApp window directly to each student’s phone.')}
+            </p>
+            ${nextIdx >= 0 ? `
+              <button type="button" onclick="dispatchOneWA(${nextIdx})" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>${t(`إرسال للطالب التالي (${waDispatchList[nextIdx].name})`, `Send Next (${waDispatchList[nextIdx].name})`)}</span>
+              </button>
+            ` : `<span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">${t('تم الإرسال للجميع ✓', 'All Sent ✓')}</span>`}
+          </div>
+
+          <div class="space-y-2 max-h-80 overflow-y-auto">
+            ${waDispatchList.map((s, idx) => {
+              const sent = waDispatchSentSet.has(s.id);
+              return `
+                <div class="p-3 rounded-xl border ${sent ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-2">
+                  <div class="text-xs">
+                    <p class="font-extrabold">${escapeHtml(s.name)}</p>
+                    <p dir="ltr" class="font-mono text-[11px] text-slate-500">${s.phone ? escapeHtml(s.phone) : t('بدون رقم', 'No phone')} • ${escapeHtml(s.username)}</p>
+                  </div>
+                  <button type="button" onclick="dispatchOneWA(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${sent ? 'bg-slate-200 dark:bg-slate-800 text-slate-600' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                    ${sent ? t('تم الإرسال ✓', 'Sent ✓') : t('إرسال الآن', 'Send Now')}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `, 'max-w-xl');
+    }
+
+    function dispatchOneWA(idx) {
+      const s = waDispatchList[idx];
+      if (!s) return;
+      waDispatchSentSet.add(s.id);
+      launchWhatsApp(s.phone, buildStudentCredentialsMessage(s));
+      renderWhatsAppDispatchModal();
+    }
+
+    function resetStudentDevice(id) {
+      if (!requireAdminPerm('students')) return;
+      const s = state.students.find(x => x.id === id);
+      if (s) {
+        s.activeDeviceId = null;
+        saveState(true);
+        showToast(tPlain('تم فك قفل الجهاز للطالب بنجاح 🔓', 'Device lock reset 🔓'));
+        renderApp();
+      }
+    }
+
+    function toggleStudentActive(id) {
+      if (!requireAdminPerm('students')) return;
+      const s = state.students.find(x => x.id === id);
+      if (s) {
+        s.active = !s.active;
+        saveState(true);
+        renderApp();
+      }
+    }
+
+    function deleteStudent(id) {
+      if (!requireAdminPerm('students')) return;
+      showConfirmModal(t('حذف حساب الطالب', 'Delete Student'), tPlain('هل أنت متأكد من حذف هذا الحساب نهائياً؟', 'Permanently delete this student account?'), () => {
+        state.students = state.students.filter(s => s.id !== id);
+        selectedStudentIds.delete(id);
+        saveState(true);
+        showToast(tPlain('تم حذف الحساب.', 'Account deleted.'));
+        renderApp();
+      });
+    }
+
+    function exportStudentsExcel() {
+      if (typeof XLSX === 'undefined') return;
+      const rows = [
+        ['الاسم', 'رقم الواتساب', 'اسم المستخدم', 'كلمة المرور', 'المرحلة'],
+        ...state.students.map(s => [
+          s.name,
+          s.phone || '',
+          s.username,
+          s.password,
+          (state.stages.find(x => x.id === s.stageId)?.nameAr || '')
+        ])
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Students');
+      XLSX.writeFile(wb, 'ICT_Academy_Students.xlsx');
+    }
+
+    function exportStudentsWord() {
+      const html = `<html dir="rtl"><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%;font-family:Arial}th,td{border:1px solid #333;padding:8px;text-align:right}</style></head><body><h2>${escapeHtml(state.branding.academyName)} - حسابات الطلاب</h2><table><tr><th>الاسم</th><th>الواتساب</th><th>اسم المستخدم</th><th>كلمة المرور</th></tr>${state.students.map(s => `<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone || '')}</td><td>${escapeHtml(s.username)}</td><td>${escapeHtml(s.password)}</td></tr>`).join('')}</table></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ICT_Academy_Students.doc';
+      a.click();
+    }
+
+    function copyStudentsForSheets() {
+      const tsv = ['الاسم\tالواتساب\tاسم المستخدم\tكلمة المرور', ...state.students.map(s => `${s.name}\t${s.phone || ''}\t${s.username}\t${s.password}`)].join('\n');
+      copyTextToClipboard(tsv, tPlain('تم نسخ الجدول! افتح Google Sheets واضغط Ctrl+V.', 'Copied! Paste directly into Google Sheets.'));
+    }
+
+    // =========================================================================
+    // 13. ADMIN TAB 3: GRADES & LEADERBOARD MANAGEMENT
+    // =========================================================================
+    function renderAdminGradesTab() {
+      return `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-black">${t('سجل درجات الامتحانات', 'Exam Grades Log')} (${state.grades.length})</h3>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="exportGradesExcel()" class="px-3.5 py-2 rounded-xl bg-mint-600 text-white text-xs font-extrabold">Excel</button>
+              <button type="button" onclick="confirmResetGrades()" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">${t('تصفير السجل ولوحة الشرف', 'Reset Leaderboard')}</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-start border-collapse min-w-[600px]">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                  <th class="py-2 px-2">${t('الطالب', 'Student')}</th>
+                  <th class="py-2 px-2">${t('الدرس', 'Lesson')}</th>
+                  <th class="py-2 px-2">${t('الدرجة', 'Score')}</th>
+                  <th class="py-2 px-2">${t('النسبة', 'Percent')}</th>
+                  <th class="py-2 px-2">${t('التاريخ', 'Date')}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${state.grades.length === 0
+                  ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">${t('لا توجد درجات مسجلة بعد.', 'No grades recorded yet.')}</td></tr>`
+                  : state.grades.map(g => `
+                    <tr>
+                      <td class="py-2.5 px-2 font-extrabold">${escapeHtml(g.studentName)}</td>
+                      <td class="py-2.5 px-2">${escapeHtml(g.lessonTitle)}</td>
+                      <td class="py-2.5 px-2 font-mono font-bold">${g.score} / ${g.total}</td>
+                      <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-md font-black ${g.percent >= 70 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${g.percent}%</span></td>
+                      <td class="py-2.5 px-2 text-slate-500">${escapeHtml(g.date || '')}</td>
+                    </tr>
+                  `).join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportGradesExcel() {
+      if (typeof XLSX === 'undefined') return;
+      const rows = [
+        ['الطالب', 'الدرس', 'الدرجة', 'النسبة %', 'التاريخ'],
+        ...state.grades.map(g => [g.studentName, g.lessonTitle, `${g.score}/${g.total}`, g.percent, g.date || ''])
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Grades');
+      XLSX.writeFile(wb, 'ICT_Academy_Grades.xlsx');
+    }
+
+    function confirmResetGrades() {
+      if (!requireAdminPerm('students')) return;
+      showConfirmModal(t('تصفير لوحة الشرف', 'Reset Leaderboard'), tPlain('هل أنت متأكد من مسح جميع الدرجات المسجلة وتصفير لوحة الشرف؟', 'Clear all exam grades and reset leaderboard?'), () => {
+        state.grades = [];
+        saveState(true);
+        showToast(tPlain('تم تصفير الدرجات ولوحة الشرف.', 'Grades & leaderboard reset.'));
+        renderApp();
+      });
+    }
+
+    // =========================================================================
+    // 14. ADMIN TAB 4: BRANDING & CMS (LOGO, HERO IMAGE ANY FORMAT, TEXTS, WHATSAPP)
+    // =========================================================================
+    function renderAdminBrandingTab() {
+      const b = state.branding;
+      const logoSrc = sanitizeImageUrl(b.logoUrl, '');
+      const heroSrc = sanitizeImageUrl(b.heroImage, 'https://placehold.co/300x300/059669/ffffff?text=Hero');
+
+      return `
+        <form onsubmit="saveBrandingSettings(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-sm">
+          <h3 class="text-base font-black flex items-center gap-2">
+            <i data-lucide="palette" class="w-5 h-5 text-mint-600"></i>
+            <span>${t('تخصيص اسم المنصة، اللوجو، الصور الدعائية، والواتساب', 'Customize Academy Name, Logo, Hero Image & WhatsApp')}</span>
+          </h3>
+
+          <!-- Name & Logo -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+              <label class="block text-xs font-black">${t('اسم المنصة / الأكاديمية', 'Academy Name')}</label>
+              <input id="cms-name" required value="${escapeHtml(b.academyName)}" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+
+              <label class="block text-xs font-black pt-1">${t('لوجو المنصة (يدعم جميع الصيغ PNG/JPG/WebP/SVG/HEIC)', 'Academy Logo (All Image Formats)')}</label>
+              <div class="flex items-center gap-3">
+                <div class="w-14 h-14 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                  ${logoSrc ? `<img id="cms-logo-preview" src="${logoSrc}" class="w-full h-full object-contain p-1" />` : `<i data-lucide="cpu" class="w-6 h-6 text-mint-600"></i>`}
+                </div>
+                <div class="flex-1 space-y-1.5">
+                  <div class="flex flex-wrap gap-1.5">
+                    <label class="px-3 py-1.5 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-[11px] font-extrabold cursor-pointer">
+                      ${t('رفع لوجو من جهازك', 'Upload Logo')}
+                      <input type="file" accept="image/*,.heic,.heif,.webp,.svg,.bmp" onchange="handleLogoImageUpload(event)" class="hidden" />
+                    </label>
+                    <button type="button" onclick="clearAcademyLogo()" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-[11px] font-extrabold">${t('استعادة الافتراضي', 'Reset')}</button>
+                  </div>
+                  <input id="cms-logo-url" value="${escapeHtml(b.logoUrl && !b.logoUrl.startsWith('data:') ? b.logoUrl : '')}" placeholder="${tPlain('أو الصق رابط صورة مباشر...', 'Or paste direct image URL...')}" class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Hero / Promo Image -->
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+              <label class="block text-xs font-black">${t('الصورة الرئيسية / الدعائية (تُحفظ وتُضغط تلقائياً)', 'Hero / Promotional Image (Auto-Saved & Optimized)')}</label>
+              <div class="flex items-center gap-3">
+                <img id="cms-hero-preview" src="${heroSrc}" onerror="this.src='https://placehold.co/300x300/059669/ffffff?text=ICT'" class="w-20 h-20 rounded-2xl object-cover border-2 border-mint-500/40 shrink-0" />
+                <div class="flex-1 space-y-2">
+                  <div class="flex flex-wrap gap-1.5">
+                    <label class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer">
+                      ${t('رفع صورة جديدة من جهازك', 'Upload Photo')}
+                      <input type="file" accept="image/*,.heic,.heif,.webp,.svg,.bmp" onchange="handleHeroImageUpload(event)" class="hidden" />
+                    </label>
+                    <button type="button" onclick="resetHeroImage()" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-extrabold">${t('الأصلية', 'Default')}</button>
+                  </div>
+                  <input id="cms-hero-url" value="${escapeHtml(b.heroImage && !b.heroImage.startsWith('data:') ? b.heroImage : '')}" placeholder="${tPlain('أو الصق رابط صورة مباشر...', 'Or paste image URL...')}" class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Promotional Texts -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('العنوان الرئيسي (عربي)', 'Hero Title (Arabic)')}</label>
+              <input id="cms-title-ar" value="${escapeHtml(b.heroTitleAr)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('العنوان الرئيسي (إنجليزي)', 'Hero Title (English)')}</label>
+              <input id="cms-title-en" value="${escapeHtml(b.heroTitleEn)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('الوصف التعريفي (عربي)', 'Subtitle (Arabic)')}</label>
+              <textarea id="cms-sub-ar" rows="2" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">${escapeHtml(b.heroSubtitleAr)}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('الوصف التعريفي (إنجليزي)', 'Subtitle (English)')}</label>
+              <textarea id="cms-sub-en" rows="2" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">${escapeHtml(b.heroSubtitleEn)}</textarea>
+            </div>
+          </div>
+
+          <!-- WhatsApp Booking Settings -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('رقم الواتساب للحجز (مثال: 01012345678)', 'Booking WhatsApp Phone')}</label>
+              <input id="cms-wa-phone" dir="ltr" value="${escapeHtml(b.whatsappPhone)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('رسالة الواتساب الافتراضية للحجز', 'Default WhatsApp Booking Message')}</label>
+              <input id="cms-wa-msg" value="${escapeHtml(b.whatsappMessage)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+          </div>
+
+          <button type="submit" class="px-6 py-3 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs sm:text-sm font-black shadow-md">
+            ${t('حفظ إعدادات الواجهة والهوية', 'Save Branding & CMS Settings')}
+          </button>
+        </form>
+      `;
+    }
+
+    async function handleLogoImageUpload(e) {
+      if (!requireAdminPerm('branding')) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
+      try {
+        const compressed = await compressImageFile(file, 320, true);
+        state.branding.logoUrl = compressed;
+        saveState(true);
+        showToast(tPlain('تم رفع وحفظ اللوجو بنجاح!', 'Logo uploaded & saved!'));
+        renderApp();
+      } catch {
+        showToast(tPlain('تعذر معالجة صورة اللوجو.', 'Failed to process logo image.'), 'error');
+      }
+    }
+
+    function clearAcademyLogo() {
+      if (!requireAdminPerm('branding')) return;
+      state.branding.logoUrl = '';
+      saveState(true);
+      showToast(tPlain('تمت استعادة الأيقونة الافتراضية.', 'Default icon restored.'));
+      renderApp();
+    }
+
+    async function handleHeroImageUpload(e) {
+      if (!requireAdminPerm('branding')) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
+      try {
+        const compressed = await compressImageFile(file, 900, false);
+        state.branding.heroImage = compressed;
+        saveState(true);
+        showToast(tPlain('تم رفع وضبط وحفظ الصورة الرئيسية بنجاح!', 'Hero image uploaded, optimized & saved!'));
+        renderApp();
+      } catch {
+        showToast(tPlain('تعذر معالجة الصورة؛ جرب صورة بصيغة JPG أو PNG.', 'Could not process image; try JPG or PNG.'), 'error');
+      }
+    }
+
+    function resetHeroImage() {
+      if (!requireAdminPerm('branding')) return;
+      state.branding.heroImage = 'ICT Me.jpeg';
+      saveState(true);
+      showToast(tPlain('تمت استعادة الصورة الأصلية.', 'Default hero image restored.'));
+      renderApp();
+    }
+
+    function saveBrandingSettings(e) {
+      e.preventDefault();
+      if (!requireAdminPerm('branding')) return;
+      state.branding.academyName = document.getElementById('cms-name').value.trim() || 'ICT Academy';
+      const logoUrlInput = document.getElementById('cms-logo-url').value.trim();
+      if (logoUrlInput) state.branding.logoUrl = sanitizeImageUrl(logoUrlInput, state.branding.logoUrl);
+      const heroUrlInput = document.getElementById('cms-hero-url').value.trim();
+      if (heroUrlInput) state.branding.heroImage = sanitizeImageUrl(heroUrlInput, state.branding.heroImage);
+      state.branding.heroTitleAr = document.getElementById('cms-title-ar').value.trim();
+      state.branding.heroTitleEn = document.getElementById('cms-title-en').value.trim();
+      state.branding.heroSubtitleAr = document.getElementById('cms-sub-ar').value.trim();
+      state.branding.heroSubtitleEn = document.getElementById('cms-sub-en').value.trim();
+      state.branding.whatsappPhone = formatWhatsAppPhone(document.getElementById('cms-wa-phone').value.trim());
+      state.branding.whatsappMessage = document.getElementById('cms-wa-msg').value.trim();
+      saveState(true);
+      showToast(tPlain('تم حفظ إعدادات الواجهة والهوية بنجاح!', 'Branding settings saved!'));
+      renderApp();
+    }
+
+    // =========================================================================
+    // 15. ADMIN TAB 5: SECURITY & FIREBASE CLOUD SYNC
+    // =========================================================================
+    function renderAdminSecurityTab() {
+      const adm = getCurrentAdmin();
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Firebase Cloud Sync -->
+          <form onsubmit="saveCloudSyncSettings(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-sm">
+            <h3 class="text-base font-black flex items-center gap-2">
+              <i data-lucide="cloud" class="w-5 h-5 text-sky-600"></i>
+              <span>${t('الربط السحابي (Firebase Realtime Database)', 'Cloud Sync (Firebase Realtime Database)')}</span>
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              ${t('الصق رابط قاعدة بيانات Firebase لمزامنة الدروس وحسابات الطلاب وقفل الجهاز الواحد ولوحة الشرف لحظياً عبر جميع الأجهزة.', 'Paste your Firebase Realtime Database URL to sync lessons, students, device locks & leaderboard across all devices.')}
+            </p>
+            <div>
+              <label class="block text-xs font-bold mb-1">Firebase Database URL</label>
+              <input id="sec-cloud-url" type="url" dir="ltr" value="${escapeHtml(state.cloudUrl || '')}" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center gap-1.5">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                <span>${t('حفظ ومزامنة الآن', 'Save & Sync Now')}</span>
+              </button>
+              <button type="button" onclick="pullFromCloud(true).then(()=>renderApp())" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-extrabold">
+                ${t('سحب أحدث نسخة من السحابة', 'Pull from Cloud')}
+              </button>
+            </div>
+          </form>
+
+          <!-- Admin Credentials Update (SHA-256) -->
+          <form onsubmit="updateAdminCredentials(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-sm">
+            <h3 class="text-base font-black flex items-center gap-2">
+              <i data-lucide="key-round" class="w-5 h-5 text-mint-600"></i>
+              <span>${t('تغيير بيانات دخول الأدمن (تشفير SHA-256)', 'Update Admin Credentials (SHA-256)')}</span>
+            </h3>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('اسم المستخدم الجديد', 'Admin Username')}</label>
+              <input id="sec-admin-user" required value="${escapeHtml(adm ? adm.username : 'eslam')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('كلمة المرور الجديدة', 'New Password')}</label>
+              <input id="sec-admin-pass" type="password" required minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs font-black">
+              ${t('تحديث وتشفير كلمة المرور', 'Update & Encrypt Password')}
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    async function saveCloudSyncSettings(e) {
+      e.preventDefault();
+      if (!requireAdminPerm('security')) return;
+      const url = document.getElementById('sec-cloud-url').value.trim();
+      if (!url) {
+        state.cloudUrl = '';
+        saveState(false);
+        showToast(tPlain('تم فصل الربط السحابي.', 'Cloud sync disconnected.'), 'info');
+        renderApp();
+        return;
+      }
+      if (!isValidFirebaseUrl(url)) {
+        showToast(tPlain('الرابط يجب أن يكون رابط Firebase Realtime Database صالح يبدأ بـ https://', 'URL must be a valid https:// Firebase Realtime Database URL.'), 'error');
+        return;
+      }
+      state.cloudUrl = url;
+      saveState(false);
+      await pushToCloud(true);
+      renderApp();
+    }
+
+    async function updateAdminCredentials(e) {
+      e.preventDefault();
+      if (!requireAdminPerm('security')) return;
+      const adm = getCurrentAdmin();
+      if (!adm) return;
+      const newUser = document.getElementById('sec-admin-user').value.trim();
+      const newPass = document.getElementById('sec-admin-pass').value.trim();
+      if (!newUser || newPass.length < 4) return;
+      adm.username = newUser;
+      adm.passwordHash = await hashPassword(newPass);
+      delete adm.passwordPlain;
+      session.username = newUser;
+      saveSession();
+      saveState(true);
+      showToast(tPlain('تم تحديث وتشفير بيانات الأدمن بنجاح 🔒', 'Admin credentials updated & encrypted 🔒'));
+      renderApp();
+    }
+
+    // =========================================================================
+    // 16. MAIN RENDER & INITIALIZATION
+    // =========================================================================
+    function renderFooter() {
+      return `
+        <footer class="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 px-4 text-center text-xs text-slate-500">
+          <span>&copy; ${new Date().getFullYear()} <strong class="text-slate-700 dark:text-slate-300">${escapeHtml(state.branding.academyName)}</strong> — ${t('جميع الحقوق محفوظة', 'All Rights Reserved')}</span>
+        </footer>
+      `;
+    }
+
+    function renderApp() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      let content = '';
+      if (!session) {
+        content = renderLandingPage();
+      } else if (session.role === 'admin' && !ui.adminPreviewMode) {
+        content = renderAdminDashboard();
+      } else {
+        content = renderStudentPortal();
+      }
+
+      app.innerHTML = renderNavbar() + content + renderFooter();
+      refreshIcons();
+    }
+
+    async function initApp() {
+      loadLocalState();
+      await migrateAdminPasswords();
+      document.title = state.branding.academyName || 'ICT Academy';
+      if (isValidFirebaseUrl(state.cloudUrl)) {
+        await pullFromCloud(false);
+      }
+      enforceActiveStudentSession();
+      startCloudAutoSync();
+      renderApp();
+    }
+
+    window.onload = function () {
+      initApp();
+    };
+  </script>
+</body>
+</html>
+```
