@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -417,10 +417,25 @@
 
 ### نصيحة عملية للطلاب
 احرص دائماً على إغلاق كل وسم تفتحه، وجرّب الكود مباشرة داخل تبويب **المعمل البرمجي** في هذا الدرس لترى النتيجة فوراً!`,
+        contentEn: `### What is HTML?
+**HyperText Markup Language (HTML)** is the core structure behind every web page on the Internet. It uses tags such as \`<h1>\` for main headings and \`<p>\` for paragraphs.
+
+### Role of CSS in Styling
+**CSS** acts as the designer that gives a web page its colors, fonts, and responsive layout across phones and desktops:
+- Controls colors and backgrounds
+- Adjusts typography and spacing
+- Makes websites attractive and easy to use
+
+### Practical Tip for Students
+Always close every tag you open, and test your code live inside the **Coding Lab** tab to see instant results!`,
         flashcards: `HTML : لغة بناء هيكل صفحات الويب (HyperText Markup Language)
 CSS : لغة تنسيق الألوان والخطوط والتصميم (Cascading Style Sheets)
 Tag : وسم برمجي يحدد نوع العنصر داخل الصفحة مثل <h1> و <p>
 Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها للمستخدم`,
+        flashcardsEn: `HTML : HyperText Markup Language used to build web page structure
+CSS : Cascading Style Sheets used to style colors, fonts, and layout
+Tag : A code element that defines content on a page like <h1> and <p>
+Browser : Software that reads web code and displays pages to the user`,
         labType: 'HTML/CSS/JS',
         starterCode: `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -447,9 +462,11 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
             questionAr: 'ما هي اللغة المسؤولة عن بناء الهيكل الأساسي لصفحة الويب؟',
             questionEn: 'Which language builds the structure of a web page?',
             options: ['HTML', 'CSS', 'SQL', 'Python'],
+            optionsEn: ['HTML', 'CSS', 'SQL', 'Python'],
             correctAnswer: 'A',
             keywords: '',
-            explanationAr: 'لغة HTML مسؤولة عن بناء الهيكل والعناصر الأساسية في صفحات الويب.'
+            explanationAr: 'لغة HTML مسؤولة عن بناء الهيكل والعناصر الأساسية في صفحات الويب.',
+            explanationEn: 'HTML is responsible for building the structure and core elements of web pages.'
           },
           {
             id: 'q_d2',
@@ -457,9 +474,11 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
             questionAr: 'أي وسم يُستخدم لعرض عنوان رئيسي كبير في HTML؟',
             questionEn: 'Which tag is used for a main heading in HTML?',
             options: ['<p>', '<h1>', '<br>', '<img>'],
+            optionsEn: ['<p>', '<h1>', '<br>', '<img>'],
             correctAnswer: 'B',
             keywords: '',
-            explanationAr: 'الوسم <h1> هو أكبر عنوان رئيسي في لغة HTML.'
+            explanationAr: 'الوسم <h1> هو أكبر عنوان رئيسي في لغة HTML.',
+            explanationEn: 'The <h1> tag defines the largest main heading in HTML.'
           },
           {
             id: 'q_d3',
@@ -467,9 +486,12 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
             questionAr: 'اشرح باختصار الفرق بين HTML و CSS.',
             questionEn: 'Briefly explain the difference between HTML and CSS.',
             options: ['', '', '', ''],
+            optionsEn: ['', '', '', ''],
             correctAnswer: 'HTML تبني هيكل الصفحة ومحتواها بينما CSS مسؤولة عن التنسيق والألوان والتصميم.',
-            keywords: 'هيكل,تنسيق,ألوان,تصميم,structure,style',
-            explanationAr: 'تعمل HTML مع CSS معاً: الهيكل أولاً ثم المظهر والتنسيق.'
+            correctAnswerEn: 'HTML builds the page structure and content, while CSS controls styling, colors, and layout.',
+            keywords: 'هيكل,تنسيق,ألوان,تصميم,structure,style,layout,colors',
+            explanationAr: 'تعمل HTML مع CSS معاً: الهيكل أولاً ثم المظهر والتنسيق.',
+            explanationEn: 'HTML and CSS work together: structure first, then visual appearance and styling.'
           }
         ]
       }
@@ -571,6 +593,18 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       }
       if (inList) out.push('</ul>');
       return out.join('');
+    }
+
+    function insertTextAtCursor(textareaId, snippet) {
+      const ta = document.getElementById(textareaId);
+      if (!ta) return;
+      const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+      const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+      const ins = String(snippet || '');
+      ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
+      const nextPos = start + ins.length;
+      ta.focus();
+      try { ta.setSelectionRange(nextPos, nextPos); } catch {}
     }
 
     function t(ar, en) {
@@ -1393,7 +1427,6 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       const bestLessons = {};
       (studentGrades || []).forEach(g => {
         if (!g || g.isLeaderboardStub || (g.id && deletedSet.has(String(g.id)))) return;
-        // Sanitize Firebase-forbidden key chars (. # $ [ ] /) so writes never fail with HTTP 400
         const rawKey = String(g.lessonId || g.lessonTitle || g.id || 'lesson');
         const key = rawKey.replace(/[.#$\[\]/\s]+/g, '_').slice(0, 120) || 'lesson';
         const pct = Number(g.percent || 0);
@@ -2771,6 +2804,37 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       }).filter(c => c.term && c.def);
     }
 
+    function getLessonContentForLang(les) {
+      if (!les) return '';
+      if (ui.lang === 'en' && String(les.contentEn || '').trim()) return les.contentEn;
+      return les.content || les.contentEn || '';
+    }
+
+    function getLessonFlashcardsForLang(les) {
+      if (!les) return '';
+      if (ui.lang === 'en' && String(les.flashcardsEn || '').trim()) return les.flashcardsEn;
+      return les.flashcards || les.flashcardsEn || '';
+    }
+
+    function getQuestionOptionsForLang(q) {
+      if (!q) return [];
+      const enOpts = Array.isArray(q.optionsEn) ? q.optionsEn : [];
+      if (ui.lang === 'en' && enOpts.some(o => String(o || '').trim())) return enOpts;
+      return Array.isArray(q.options) ? q.options : [];
+    }
+
+    function getQuestionExplanationForLang(q) {
+      if (!q) return '';
+      if (ui.lang === 'en' && String(q.explanationEn || '').trim()) return q.explanationEn;
+      return q.explanationAr || q.explanationEn || '';
+    }
+
+    function getQuestionCorrectDisplayForLang(q) {
+      if (!q) return '';
+      if (ui.lang === 'en' && String(q.correctAnswerEn || '').trim()) return q.correctAnswerEn;
+      return q.correctAnswer || '';
+    }
+
     function getMcqOptionClass(isSelected) {
       if (isSelected) {
         return 'mcq-opt-label flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition text-xs font-bold bg-mint-50 dark:bg-mint-950/50 border-mint-500 text-mint-900 dark:text-mint-200 ring-2 ring-mint-500/25';
@@ -3961,24 +4025,13 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         });
         await saveState(studentsChanged ? ['units', 'lessons', 'students'] : ['units', 'lessons']);
         renderApp();
-        showToast(tPlain('تم حذف الوحدة ✓', 'Unit deleted ✓'));
+        showToast(tPlain('تم حذف الوحدة ودروسها ✓', 'Unit & lessons deleted ✓'));
       }, true);
     }
 
-    function insertTextAtCursor(elId, snippet) {
-      const ta = document.getElementById(elId);
-      if (!ta) return;
-      const start = ta.selectionStart || 0;
-      const end = ta.selectionEnd || 0;
-      const val = ta.value || '';
-      ta.value = val.slice(0, start) + snippet + val.slice(end);
-      ta.selectionStart = ta.selectionEnd = start + snippet.length;
-      ta.focus();
-    }
-
-    function toggleLiveLessonCardsPreview() {
-      const box = document.getElementById('lm-cards-preview');
-      const raw = document.getElementById('lm-content')?.value || '';
+    function toggleLiveLessonCardsPreview(inputId = 'lm-content', previewId = 'lm-cards-preview') {
+      const box = document.getElementById(previewId);
+      const raw = document.getElementById(inputId)?.value || '';
       if (!box) return;
       if (!box.classList.contains('hidden')) {
         box.classList.add('hidden');
@@ -4016,21 +4069,35 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
           </div>
           <div class="space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="text-[11px] font-black">${t('بطاقات الشرح (استخدم ### قبل كل بطاقة)', 'Study Notes Cards (### for headings)')}</label>
+              <label class="text-[11px] font-black">${t('بطاقات الشرح — عربي (استخدم ### قبل كل بطاقة)', 'Study Notes Cards — Arabic (### for headings)')}</label>
               <div class="flex flex-wrap gap-1">
                 <button type="button" onclick="insertTextAtCursor('lm-content','\\n### عنوان البطاقة\\n')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-black">+ ###</button>
                 <button type="button" onclick="insertTextAtCursor('lm-content','**نص عريض**')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-black">**B**</button>
                 <button type="button" onclick="insertTextAtCursor('lm-content','\\x60code\\x60')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-black">&lt;/&gt;</button>
                 <button type="button" onclick="insertTextAtCursor('lm-content','\\n- نقطة مهمة')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-black">• ${t('نقطة', 'Bullet')}</button>
-                <button type="button" onclick="toggleLiveLessonCardsPreview()" class="px-2.5 py-1 rounded-lg bg-mint-50 dark:bg-mint-950/60 text-mint-700 dark:text-mint-300 border border-mint-200 dark:border-mint-800 text-[10px] font-black">👁️ ${t('معاينة البطاقات', 'Preview')}</button>
+                <button type="button" onclick="toggleLiveLessonCardsPreview('lm-content','lm-cards-preview')" class="px-2.5 py-1 rounded-lg bg-mint-50 dark:bg-mint-950/60 text-mint-700 dark:text-mint-300 border border-mint-200 dark:border-mint-800 text-[10px] font-black">👁️ ${t('معاينة', 'Preview')}</button>
               </div>
             </div>
-            <textarea id="lm-content" rows="5" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed">${escapeHtml(l ? (l.content || '') : '')}</textarea>
+            <textarea id="lm-content" rows="4" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed">${escapeHtml(l ? (l.content || '') : '')}</textarea>
             <div id="lm-cards-preview" class="hidden p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 max-h-52 overflow-y-auto"></div>
           </div>
-          <div>
-            <label class="block text-[11px] font-black mb-1">${t('المصطلحات 3D (سطر لكل مصطلح بصيغة: Term : التعريف)', '3D Flashcards (one per line: Term : Definition)')}</label>
-            <textarea id="lm-flashcards" rows="3" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono">${escapeHtml(l ? (l.flashcards || '') : '')}</textarea>
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-[11px] font-black">${t('بطاقات الشرح — إنجليزي (اختياري لمدارس اللغات)', 'Study Notes Cards — English (Optional)')}</label>
+              <button type="button" onclick="toggleLiveLessonCardsPreview('lm-content-en','lm-cards-preview-en')" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-black">👁️ ${t('معاينة EN', 'Preview EN')}</button>
+            </div>
+            <textarea id="lm-content-en" dir="ltr" rows="4" placeholder="### Card Title&#10;Clear explanation in English..." class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed">${escapeHtml(l ? (l.contentEn || '') : '')}</textarea>
+            <div id="lm-cards-preview-en" dir="ltr" class="hidden p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 max-h-52 overflow-y-auto"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-black mb-1">${t('المصطلحات 3D — عربي (Term : التعريف)', '3D Flashcards — Arabic (Term : Def)')}</label>
+              <textarea id="lm-flashcards" rows="3" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono">${escapeHtml(l ? (l.flashcards || '') : '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-[11px] font-black mb-1">${t('المصطلحات 3D — إنجليزي (اختياري)', '3D Flashcards — English (Optional)')}</label>
+              <textarea id="lm-flashcards-en" dir="ltr" rows="3" placeholder="Term : English definition" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono">${escapeHtml(l ? (l.flashcardsEn || '') : '')}</textarea>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div><label class="block text-[11px] font-black mb-1">${t('نوع المعمل', 'Lab Type')}</label><select id="lm-labtype" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"><option value="HTML/CSS/JS" ${(l && l.labType === 'HTML/CSS/JS') ? 'selected' : ''}>HTML/CSS/JS</option><option value="Python 3" ${(l && /python/i.test(l.labType || '')) ? 'selected' : ''}>Python 3</option></select></div>
@@ -4055,7 +4122,9 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         videoUrl: (document.getElementById('lm-video')?.value || '').trim(),
         examDurationMinutes: Math.max(0, Math.min(180, parseInt(document.getElementById('lm-timer')?.value, 10) || 0)),
         content: document.getElementById('lm-content')?.value || '',
+        contentEn: document.getElementById('lm-content-en')?.value || '',
         flashcards: document.getElementById('lm-flashcards')?.value || '',
+        flashcardsEn: document.getElementById('lm-flashcards-en')?.value || '',
         labType: document.getElementById('lm-labtype')?.value || 'HTML/CSS/JS',
         starterCode: document.getElementById('lm-code')?.value || ''
       };
@@ -4112,9 +4181,11 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
     // Import Exam Questions from Excel / CSV / Google Sheets Paste
     function downloadQuestionsTemplate() {
       if (typeof XLSX === 'undefined') return showToast(tPlain('مكتبة Excel غير محملة.', 'Excel library unavailable.'), 'error');
-      const headers = [['Type', 'Question_Ar', 'Question_En', 'Option_A', 'Option_B', 'Option_C', 'Option_D', 'Correct_Answer', 'Keywords_For_Essay', 'Explanation_Ar'],
-        ['MCQ', 'ما وظيفة وحدة المعالجة المركزية؟', 'What is the role of the CPU?', 'تخزين دائم', 'معالجة البيانات', 'طباعة الورق', 'الاتصال بالإنترنت', 'B', '', 'وحدة CPU هي عقل الكمبيوتر المسؤول عن المعالجة.'],
-        ['ESSAY', 'اذكر مثالين لأجهزة الإدخال.', 'Give two examples of input devices.', '', '', '', '', 'لوحة المفاتيح والفأرة', 'لوحة,فأرة,ماوس,كيبورد,ميكروفون', 'تُستخدم أجهزة الإدخال لإدخال البيانات للحاسوب.']];
+      const headers = [
+        ['Type', 'Question_Ar', 'Question_En', 'Option_A', 'Option_B', 'Option_C', 'Option_D', 'Correct_Answer', 'Keywords_For_Essay', 'Explanation_Ar', 'Option_A_En', 'Option_B_En', 'Option_C_En', 'Option_D_En', 'Explanation_En', 'Correct_Answer_En'],
+        ['MCQ', 'ما وظيفة وحدة المعالجة المركزية؟', 'What is the role of the CPU?', 'تخزين دائم', 'معالجة البيانات', 'طباعة الورق', 'الاتصال بالإنترنت', 'B', '', 'وحدة CPU هي عقل الكمبيوتر المسؤول عن المعالجة.', 'Permanent storage', 'Processing data', 'Printing paper', 'Connecting to Internet', 'The CPU is the brain of the computer responsible for processing data.', ''],
+        ['ESSAY', 'اذكر مثالين لأجهزة الإدخال.', 'Give two examples of input devices.', '', '', '', '', 'لوحة المفاتيح والفأرة', 'لوحة,فأرة,ماوس,كيبورد,keyboard,mouse', 'تُستخدم أجهزة الإدخال لإدخال البيانات للحاسوب.', '', '', '', '', 'Input devices are used to enter data into the computer.', 'Keyboard and Mouse']
+      ];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(headers), 'Questions');
       XLSX.writeFile(wb, 'ICT_Academy_Questions_Template.xlsx');
@@ -4167,7 +4238,10 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
           options: [cleanCols[3], cleanCols[4], cleanCols[5], cleanCols[6]],
           correctAnswer: cleanCols[7],
           keywords: cleanCols[8],
-          explanationAr: cleanCols[9]
+          explanationAr: cleanCols[9],
+          optionsEn: [cleanCols[10], cleanCols[11], cleanCols[12], cleanCols[13]],
+          explanationEn: cleanCols[14],
+          correctAnswerEn: cleanCols[15]
         }, warnings, `${tPlain('سؤال', 'Q')} ${idx + 1}`);
         if (normalized) out.push(normalized);
       });
@@ -4302,29 +4376,46 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       if (!les) return;
       const q = qId ? (les.questions || []).find(x => x.id === qId) : null;
       const opts = (q && Array.isArray(q.options)) ? q.options : ['', '', '', ''];
+      const optsEn = (q && Array.isArray(q.optionsEn)) ? q.optionsEn : ['', '', '', ''];
       const html = `
         <div class="space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="block text-[11px] font-black mb-1">${t('نوع السؤال', 'Type')}</label><select id="aq-type" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"><option value="MCQ" ${(!q || q.type === 'MCQ') ? 'selected' : ''}>اختيار من متعدد (MCQ)</option><option value="ESSAY" ${(q && q.type === 'ESSAY') ? 'selected' : ''}>مقالي (ESSAY)</option></select></div>
-            <div><label class="block text-[11px] font-black mb-1">${t('الإجابة الصحيحة (A/B/C/D أو نموذجية)', 'Correct Answer')}</label><input id="aq-ans" value="${escapeHtml(q ? q.correctAnswer : 'A')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" /></div>
+            <div><label class="block text-[11px] font-black mb-1">${t('الإجابة الصحيحة (A/B/C/D أو نموذجية عربي)', 'Correct Answer (A/B/C/D or Arabic model)')}</label><input id="aq-ans" value="${escapeHtml(q ? q.correctAnswer : 'A')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" /></div>
           </div>
           <div><label class="block text-[11px] font-black mb-1">${t('السؤال (عربي)', 'Question (Arabic)')}</label><textarea id="aq-qar" rows="2" class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">${escapeHtml(q ? q.questionAr : '')}</textarea></div>
           <div><label class="block text-[11px] font-black mb-1">${t('السؤال (إنجليزي - اختياري)', 'Question (English - optional)')}</label><input id="aq-qen" dir="ltr" value="${escapeHtml(q ? (q.questionEn || '') : '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" /></div>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="aq-a" value="${escapeHtml(opts[0] || '')}" placeholder="Option A" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
-            <input id="aq-b" value="${escapeHtml(opts[1] || '')}" placeholder="Option B" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
-            <input id="aq-c" value="${escapeHtml(opts[2] || '')}" placeholder="Option C" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
-            <input id="aq-d" value="${escapeHtml(opts[3] || '')}" placeholder="Option D" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          <div class="space-y-1">
+            <label class="block text-[11px] font-black">${t('الاختيارات (عربي)', 'Options (Arabic)')}</label>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="aq-a" value="${escapeHtml(opts[0] || '')}" placeholder="Option A (Ar)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+              <input id="aq-b" value="${escapeHtml(opts[1] || '')}" placeholder="Option B (Ar)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+              <input id="aq-c" value="${escapeHtml(opts[2] || '')}" placeholder="Option C (Ar)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+              <input id="aq-d" value="${escapeHtml(opts[3] || '')}" placeholder="Option D (Ar)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
           </div>
-          <input id="aq-kw" value="${escapeHtml(q ? (q.keywords || '') : '')}" placeholder="${t('كلمات مفتاحية للمقالي (مفصولة بفاصلة)', 'Essay keywords (comma-separated)')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
-          <input id="aq-exp" value="${escapeHtml(q ? (q.explanationAr || '') : '')}" placeholder="${t('شرح الإجابة للطالب', 'Explanation')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          <div class="space-y-1">
+            <label class="block text-[11px] font-black">${t('الاختيارات (إنجليزي - اختياري)', 'Options (English - optional)')}</label>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="aq-a-en" dir="ltr" value="${escapeHtml(optsEn[0] || '')}" placeholder="Option A (En)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+              <input id="aq-b-en" dir="ltr" value="${escapeHtml(optsEn[1] || '')}" placeholder="Option B (En)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+              <input id="aq-c-en" dir="ltr" value="${escapeHtml(optsEn[2] || '')}" placeholder="Option C (En)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+              <input id="aq-d-en" dir="ltr" value="${escapeHtml(optsEn[3] || '')}" placeholder="Option D (En)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+          </div>
+          <input id="aq-ans-en" dir="ltr" value="${escapeHtml(q ? (q.correctAnswerEn || '') : '')}" placeholder="${t('الإجابة النموذجية للمقالي بالإنجليزية (اختياري)', 'Model essay answer in English (optional)')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          <input id="aq-kw" value="${escapeHtml(q ? (q.keywords || '') : '')}" placeholder="${t('كلمات مفتاحية للمقالي عربي وإنجليزي (مفصولة بفاصلة)', 'Essay keywords Ar & En (comma-separated)')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="aq-exp" value="${escapeHtml(q ? (q.explanationAr || '') : '')}" placeholder="${t('شرح الإجابة للطالب (عربي)', 'Explanation (Arabic)')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            <input id="aq-exp-en" dir="ltr" value="${escapeHtml(q ? (q.explanationEn || '') : '')}" placeholder="${t('شرح الإجابة للطالب (إنجليزي)', 'Explanation (English)')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          </div>
           <div class="flex justify-end gap-2">
             <button type="button" onclick="openQuestionsManagerModal('${escapeHtml(lessonId)}')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">${t('رجوع', 'Back')}</button>
             <button type="button" onclick="saveQuestionForm('${escapeHtml(lessonId)}', '${escapeHtml(qId)}')" class="px-5 py-2 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حفظ السؤال ✓', 'Save Question ✓')}</button>
           </div>
         </div>
       `;
-      openModal(q ? t('✏️ تعديل السؤال', '✏️ Edit Question') : t('➕ إضافة سؤال جديد', '➕ Add Question'), html, 'max-w-xl');
+      openModal(q ? t('✏️ تعديل السؤال', '✏️ Edit Question') : t('➕ إضافة سؤال جديد', '➕ Add Question'), html, 'max-w-2xl');
     }
 
     async function saveQuestionForm(lessonId, qId) {
@@ -4337,9 +4428,12 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         questionAr: qAr,
         questionEn: (document.getElementById('aq-qen')?.value || '').trim(),
         options: [document.getElementById('aq-a')?.value || '', document.getElementById('aq-b')?.value || '', document.getElementById('aq-c')?.value || '', document.getElementById('aq-d')?.value || ''],
+        optionsEn: [document.getElementById('aq-a-en')?.value || '', document.getElementById('aq-b-en')?.value || '', document.getElementById('aq-c-en')?.value || '', document.getElementById('aq-d-en')?.value || ''],
         correctAnswer: (document.getElementById('aq-ans')?.value || 'A').trim(),
+        correctAnswerEn: (document.getElementById('aq-ans-en')?.value || '').trim(),
         keywords: (document.getElementById('aq-kw')?.value || '').trim(),
-        explanationAr: (document.getElementById('aq-exp')?.value || '').trim()
+        explanationAr: (document.getElementById('aq-exp')?.value || '').trim(),
+        explanationEn: (document.getElementById('aq-exp-en')?.value || '').trim()
       };
       if (qId) {
         const existing = les.questions.find(x => x.id === qId);
@@ -4368,7 +4462,7 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       return [
         'أنت الآن "مهندس المناهج الرقمية" الرسمي لمنصة (Mr. Eslam Magdy - ICT Academy).',
         'سأرفق لك ملف كتاب/مذكرة/وحدات كاملة لمادة ICT أو البرمجة.',
-        'مهمتك: استخراج المنهج بالكامل وتحويله إلى ملف JSON واحد صحيح 100% فقط (بدون أي كلام خارج الكود) متوافق مع أداة "استيراد منهج كامل" على المنصة.',
+        'مهمتك: استخراج المنهج بالكامل باللغتين (العربية والإنجليزية 100%) وتحويله إلى ملف JSON واحد صحيح 100% فقط (بدون أي كلام خارج الكود) متوافق مع أداة "استيراد منهج كامل" على المنصة.',
         '',
         'المرحلة المستهدفة: [اكتب كود المرحلة هنا: p4 / p5 / p6 / m1 / m2 / m3 / s1]',
         '',
@@ -4387,8 +4481,10 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         '          "videoUrl": "",',
         '          "examDurationMinutes": 15,',
         '          "labType": "HTML/CSS/JS",',
-        '          "content": "### عنوان البطاقة 1\\nشرح مبسط مع **كلمات مهمة** و نقاط\\n- نقطة 1\\n- نقطة 2\\n\\n### عنوان البطاقة 2\\n...",',
-        '          "flashcards": "Term 1 : التعريف بالعربي والإنجليزي\\nTerm 2 : التعريف",',
+        '          "content": "### عنوان البطاقة 1\\nشرح مبسط بالعربي مع **كلمات مهمة**\\n- نقطة 1\\n- نقطة 2\\n\\n### عنوان البطاقة 2\\n...",',
+        '          "contentEn": "### Card 1 Title\\nClear English explanation with **key terms**\\n- Point 1\\n- Point 2\\n\\n### Card 2 Title\\n...",',
+        '          "flashcards": "Term 1 : التعريف المبسط بالعربية\\nTerm 2 : التعريف",',
+        '          "flashcardsEn": "Term 1 : Clear English definition\\nTerm 2 : Definition",',
         '          "starterCode": "كود عملي صحيح ومشروح يناسب الدرس",',
         '          "questions": [',
         '            {',
@@ -4396,18 +4492,23 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         '              "questionAr": "نص السؤال بالعربي؟",',
         '              "questionEn": "Question in English?",',
         '              "options": ["اختيار أ", "اختيار ب", "اختيار ج", "اختيار د"],',
+        '              "optionsEn": ["Option A", "Option B", "Option C", "Option D"],',
         '              "correctAnswer": "A",',
         '              "keywords": "",',
-        '              "explanationAr": "سبب الإجابة في جملة مفيدة"',
+        '              "explanationAr": "سبب الإجابة بالعربي في جملة مفيدة",',
+        '              "explanationEn": "Short explanation in English"',
         '            },',
         '            {',
         '              "type": "ESSAY",',
         '              "questionAr": "سؤال مقالي قصير؟",',
         '              "questionEn": "Short essay question?",',
         '              "options": ["", "", "", ""],',
-        '              "correctAnswer": "الإجابة النموذجية الكاملة",',
-        '              "keywords": "كلمة1,كلمة2,كلمة3",',
-        '              "explanationAr": "توضيح مختصر للإجابة"',
+        '              "optionsEn": ["", "", "", ""],',
+        '              "correctAnswer": "الإجابة النموذجية الكاملة بالعربي",',
+        '              "correctAnswerEn": "Full model answer in English",',
+        '              "keywords": "كلمة1,كلمة2,keyword1,keyword2",',
+        '              "explanationAr": "توضيح مختصر بالعربي",',
+        '              "explanationEn": "Short explanation in English"',
         '            }',
         '          ]',
         '        }',
@@ -4418,10 +4519,11 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         fence,
         '',
         'قواعد صارمة:',
-        '1. التزم بجميع الوحدات والدروس في الملف المرفق بدون حذف أي درس.',
-        '2. لكل درس: 4-6 بطاقات شرح (###) + 6-10 مصطلحات Flashcards + كود معمل مناسب (Python 3 أو HTML/CSS/JS) + 12 سؤالاً (7 اختيار من متعدد + 3 صح/خطأ + 2 مقالي).',
-        '3. في أسئلة صح/خطأ ضع options = ["صح (True)", "خطأ (False)", "", ""] و correctAnswer = "A" أو "B".',
-        '4. تأكد أن الـ JSON سليم نحوياً 100% (استخدم \\n داخل النصوص وتجنب علامات التنصيص غير المهربة).'
+        '1. التزم بجميع الوحدات والدروس في الملف المرفق بدون حذف أي درس، واملأ جميع الحقول العربية والإنجليزية (content + contentEn + flashcards + flashcardsEn + options + optionsEn + explanationAr + explanationEn).',
+        '2. لكل درس: 4-6 بطاقات شرح (###) لكل لغة + 6-10 مصطلحات Flashcards لكل لغة + كود معمل مناسب (Python 3 أو HTML/CSS/JS) + 12 سؤالاً (7 اختيار من متعدد + 3 صح/خطأ + 2 مقالي).',
+        '3. في أسئلة صح/خطأ ضع options = ["صح", "خطأ", "", ""] و optionsEn = ["True", "False", "", ""] و correctAnswer = "A" أو "B".',
+        '4. في أسئلة ESSAY ضع كلمات مفتاحية عربية وإنجليزية معاً داخل keywords لتصحيح إجابة الطالب بأي لغة.',
+        '5. تأكد أن الـ JSON سليم نحوياً 100% (استخدم \\n داخل النصوص وتجنب علامات التنصيص غير المهربة).'
       ].join('\n');
     }
 
@@ -4467,7 +4569,8 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
     function normalizeImportedQuestion(rawQ, warnings, ctxLabel) {
       if (!rawQ || typeof rawQ !== 'object') return null;
       const qAr = String(rawQ.questionAr || rawQ.Question_Ar || rawQ.question || '').trim();
-      if (!qAr) {
+      const qEn = String(rawQ.questionEn || rawQ.Question_En || '').trim();
+      if (!qAr && !qEn) {
         if (warnings) warnings.push(`${ctxLabel}: تم تخطي سؤال بدون نص.`);
         return null;
       }
@@ -4483,6 +4586,17 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
           String(rawQ.optionD ?? rawQ.Option_D ?? '').trim()
         ];
       }
+      let optsEn = [];
+      if (Array.isArray(rawQ.optionsEn)) {
+        optsEn = [0, 1, 2, 3].map(i => String(rawQ.optionsEn[i] ?? '').trim());
+      } else {
+        optsEn = [
+          String(rawQ.optionAEn ?? rawQ.Option_A_En ?? '').trim(),
+          String(rawQ.optionBEn ?? rawQ.Option_B_En ?? '').trim(),
+          String(rawQ.optionCEn ?? rawQ.Option_C_En ?? '').trim(),
+          String(rawQ.optionDEn ?? rawQ.Option_D_En ?? '').trim()
+        ];
+      }
       let correct = String(rawQ.correctAnswer ?? rawQ.Correct_Answer ?? (type === 'MCQ' ? 'A' : '')).trim();
       if (type === 'MCQ') {
         const up = correct.toUpperCase();
@@ -4491,13 +4605,15 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
           correct = up;
         } else if (/^[1-4]$/.test(up)) {
           correct = letters[Number(up) - 1];
-        } else if (/^(true|صح)$/i.test(correct) && /صح|true/i.test(opts[0])) {
+        } else if (/^(true|صح)$/i.test(correct) && (/صح|true/i.test(opts[0]) || /true/i.test(optsEn[0]))) {
           correct = 'A';
-        } else if (/^(false|خطأ)$/i.test(correct) && /خطأ|false/i.test(opts[1])) {
+        } else if (/^(false|خطأ)$/i.test(correct) && (/خطأ|false/i.test(opts[1]) || /false/i.test(optsEn[1]))) {
           correct = 'B';
         } else {
           const matchIdx = opts.findIndex(o => o && o.toLowerCase() === correct.toLowerCase());
+          const matchEnIdx = optsEn.findIndex(o => o && o.toLowerCase() === correct.toLowerCase());
           if (matchIdx >= 0) correct = letters[matchIdx];
+          else if (matchEnIdx >= 0) correct = letters[matchEnIdx];
           else {
             if (warnings) warnings.push(`${ctxLabel}: تعذّر مطابقة إجابة "${correct.slice(0, 20)}" وتم ضبطها على A للمراجعة.`);
             correct = 'A';
@@ -4509,19 +4625,23 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       return {
         id: uid('q'),
         type,
-        questionAr: qAr,
-        questionEn: String(rawQ.questionEn || rawQ.Question_En || '').trim(),
+        questionAr: qAr || qEn,
+        questionEn: qEn,
         options: opts,
+        optionsEn: optsEn,
         correctAnswer: correct,
+        correctAnswerEn: String(rawQ.correctAnswerEn || rawQ.Correct_Answer_En || '').trim(),
         keywords,
-        explanationAr: String(rawQ.explanationAr || rawQ.Explanation_Ar || rawQ.explanation || '').trim()
+        explanationAr: String(rawQ.explanationAr || rawQ.Explanation_Ar || rawQ.explanation || '').trim(),
+        explanationEn: String(rawQ.explanationEn || rawQ.Explanation_En || '').trim()
       };
     }
 
     function normalizeImportedLesson(rawL, warnings, unitLabel) {
       if (!rawL || typeof rawL !== 'object') return null;
       const titleAr = String(rawL.titleAr || rawL.Title_Ar || rawL.title || '').trim();
-      if (!titleAr) {
+      const titleEnRaw = String(rawL.titleEn || rawL.Title_En || '').trim();
+      if (!titleAr && !titleEnRaw) {
         if (warnings) warnings.push(`${unitLabel}: تم تخطي درس بدون عنوان.`);
         return null;
       }
@@ -4529,21 +4649,23 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       let videoUrl = '';
       if (rawVid) {
         if (sanitizeUrl(rawVid)) videoUrl = rawVid;
-        else if (warnings) warnings.push(`${titleAr}: رابط فيديو غير صالح وتم تجاهله.`);
+        else if (warnings) warnings.push(`${titleAr || titleEnRaw}: رابط فيديو غير صالح وتم تجاهله.`);
       }
       const rawTimer = rawL.examDurationMinutes ?? rawL.Timer_Minutes ?? rawL.timerMinutes ?? 0;
       const examDurationMinutes = Math.max(0, Math.min(180, parseInt(rawTimer, 10) || 0));
       const labType = /python/i.test(String(rawL.labType || rawL.Lab_Type || '')) ? 'Python 3' : 'HTML/CSS/JS';
       const questions = normalizeCollection(rawL.questions)
-        .map(q => normalizeImportedQuestion(q, warnings, titleAr))
+        .map(q => normalizeImportedQuestion(q, warnings, titleAr || titleEnRaw))
         .filter(Boolean);
       return {
-        titleAr,
-        titleEn: String(rawL.titleEn || rawL.Title_En || titleAr).trim(),
+        titleAr: titleAr || titleEnRaw,
+        titleEn: titleEnRaw || titleAr,
         videoUrl,
         examDurationMinutes,
         content: normalizeImportedContent(rawL.content ?? rawL.Content_Markdown ?? rawL.cards ?? ''),
+        contentEn: normalizeImportedContent(rawL.contentEn ?? rawL.Content_Markdown_En ?? rawL.cardsEn ?? ''),
         flashcards: normalizeImportedFlashcards(rawL.flashcards ?? rawL.Flashcards ?? ''),
+        flashcardsEn: normalizeImportedFlashcards(rawL.flashcardsEn ?? rawL.Flashcards_En ?? ''),
         labType,
         starterCode: String(rawL.starterCode ?? rawL.Starter_Code ?? '').replace(/\r\n/g, '\n'),
         questions
@@ -4665,7 +4787,9 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
           examDurationMinutes: pick(r, ['Timer_Minutes', 'examDurationMinutes', 'Timer']) || 0,
           labType: String(pick(r, ['Lab_Type', 'labType']) || 'HTML/CSS/JS').trim(),
           content: String(pick(r, ['Content_Markdown', 'content', 'Content', 'Notes']) || '').trim(),
+          contentEn: String(pick(r, ['Content_Markdown_En', 'contentEn', 'Content_En', 'Notes_En']) || '').trim(),
           flashcards: String(pick(r, ['Flashcards', 'flashcards']) || '').trim(),
+          flashcardsEn: String(pick(r, ['Flashcards_En', 'flashcardsEn']) || '').trim(),
           starterCode: String(pick(r, ['Starter_Code', 'starterCode', 'Code']) || ''),
           questions: []
         };
@@ -4688,9 +4812,17 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
             pick(r, ['Option_C', 'optionC', 'C']),
             pick(r, ['Option_D', 'optionD', 'D'])
           ],
+          optionsEn: [
+            pick(r, ['Option_A_En', 'optionAEn', 'A_En']),
+            pick(r, ['Option_B_En', 'optionBEn', 'B_En']),
+            pick(r, ['Option_C_En', 'optionCEn', 'C_En']),
+            pick(r, ['Option_D_En', 'optionDEn', 'D_En'])
+          ],
           correctAnswer: pick(r, ['Correct_Answer', 'correctAnswer', 'Answer']),
+          correctAnswerEn: pick(r, ['Correct_Answer_En', 'correctAnswerEn', 'Answer_En']),
           keywords: pick(r, ['Keywords_For_Essay', 'keywords', 'Keywords']),
-          explanationAr: pick(r, ['Explanation_Ar', 'explanationAr', 'Explanation'])
+          explanationAr: pick(r, ['Explanation_Ar', 'explanationAr', 'Explanation']),
+          explanationEn: pick(r, ['Explanation_En', 'explanationEn'])
         });
       });
 
@@ -4720,26 +4852,33 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
                 examDurationMinutes: 10,
                 labType: 'HTML/CSS/JS',
                 content: '### ما هي شبكة الحاسوب؟\nربط جهازين أو أكثر لتبادل البيانات والموارد مثل **الطابعات** و**الإنترنت**.\n\n### أهم أجهزة الشبكة\n- **Router:** يربط شبكتك بالإنترنت\n- **Switch:** يربط الأجهزة داخل نفس المعمل\n- **Modem:** يحوّل إشارة مزود الخدمة لبيانات رقمية',
+                contentEn: '### What is a Computer Network?\nConnecting two or more devices to share data and resources like **printers** and the **Internet**.\n\n### Key Network Devices\n- **Router:** Connects your local network to the Internet\n- **Switch:** Connects devices inside the same local network\n- **Modem:** Converts the ISP signal into digital data',
                 flashcards: 'Router : جهاز يوجه البيانات ويربط الشبكة المحلية بالإنترنت\nSwitch : جهاز يربط أجهزة الكمبيوتر داخل نفس الشبكة المحلية',
+                flashcardsEn: 'Router : A device that routes data and connects a local network to the Internet\nSwitch : A device that connects computers inside the same local network',
                 starterCode: '<!DOCTYPE html><html lang="ar" dir="rtl"><body style="font-family:Arial;padding:24px;text-align:center"><h2>مرحباً بك في درس الشبكات 🌐</h2></body></html>',
                 questions: [
                   {
                     type: 'MCQ',
                     questionAr: 'ما الجهاز المسؤول عن ربط الشبكة المحلية بالإنترنت؟',
                     questionEn: 'Which device connects a local network to the Internet?',
-                    options: ['Router', 'Printer', 'Keyboard', 'Scanner'],
+                    options: ['الراوتر (Router)', 'الطابعة (Printer)', 'لوحة المفاتيح (Keyboard)', 'الماسح الضوئي (Scanner)'],
+                    optionsEn: ['Router', 'Printer', 'Keyboard', 'Scanner'],
                     correctAnswer: 'A',
                     keywords: '',
-                    explanationAr: 'الراوتر (Router) يوجّه حزم البيانات بين شبكتك المحلية والإنترنت.'
+                    explanationAr: 'الراوتر (Router) يوجّه حزم البيانات بين شبكتك المحلية والإنترنت.',
+                    explanationEn: 'A Router directs data packets between your local network and the Internet.'
                   },
                   {
                     type: 'ESSAY',
                     questionAr: 'اذكر فائدة واحدة لربط أجهزة المعمل بشبكة واحدة.',
                     questionEn: 'State one benefit of connecting lab computers in a network.',
                     options: ['', '', '', ''],
+                    optionsEn: ['', '', '', ''],
                     correctAnswer: 'مشاركة الملفات والطابعات والإنترنت بسهولة وسرعة.',
-                    keywords: 'مشاركة,ملفات,طابعة,طابعات,إنترنت,انترنت',
-                    explanationAr: 'الشبكات توفر الوقت والتكلفة عبر مشاركة الموارد.'
+                    correctAnswerEn: 'Easily and quickly sharing files, printers, and Internet access.',
+                    keywords: 'مشاركة,ملفات,طابعة,طابعات,إنترنت,انترنت,share,sharing,files,printer,internet',
+                    explanationAr: 'الشبكات توفر الوقت والتكلفة عبر مشاركة الموارد.',
+                    explanationEn: 'Networks save time and cost by sharing hardware and software resources.'
                   }
                 ]
               }
@@ -4761,18 +4900,18 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
         ['Unit_Key', 'Grade', 'Title_Ar', 'Title_En'],
-        ['U1', targetGrade, 'الوحدة الأولى: أساسيات الشبكات', 'Unit 1: Network Basics'],
-        ['U2', targetGrade, 'الوحدة الثانية: البرمجة بلغة بايثون', 'Unit 2: Python Programming']
+        ['U1', targetGrade, 'الوحدة الأولى: الشبكات والإنترنت', 'Unit 1: Networks & Internet'],
+        ['U2', targetGrade, 'الوحدة الثانية: أساسيات بايثون', 'Unit 2: Python Basics']
       ]), 'Units');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-        ['Lesson_Key', 'Unit_Key', 'Title_Ar', 'Title_En', 'Video_Url', 'Timer_Minutes', 'Lab_Type', 'Content_Markdown', 'Flashcards', 'Starter_Code'],
-        ['U1L1', 'U1', 'الدرس الأول: أجهزة الشبكات', 'Lesson 1: Network Devices', '', 10, 'HTML/CSS/JS', '### عنوان البطاقة\nشرح مبسط للدرس هنا', 'Router : يربط الشبكة بالإنترنت', '<h1>Hello Networks</h1>'],
-        ['U2L1', 'U2', 'الدرس الأول: أول برنامج Python', 'Lesson 1: First Python Program', '', 15, 'Python 3', '### دالة الطباعة\nنستخدم `print()` لعرض النصوص.', 'print : دالة لطباعة المخرجات على الشاشة', 'print("Hello ICT!")']
+        ['Lesson_Key', 'Unit_Key', 'Title_Ar', 'Title_En', 'Video_Url', 'Timer_Minutes', 'Lab_Type', 'Content_Markdown', 'Content_Markdown_En', 'Flashcards', 'Flashcards_En', 'Starter_Code'],
+        ['U1L1', 'U1', 'الدرس الأول: أجهزة الشبكات', 'Lesson 1: Network Devices', '', 10, 'HTML/CSS/JS', '### عنوان البطاقة\nشرح مبسط للدرس هنا', '### Card Title\nClear lesson explanation here', 'Router : يربط الشبكة بالإنترنت', 'Router : Connects network to Internet', '<h1>Hello Networks</h1>'],
+        ['U2L1', 'U2', 'الدرس الأول: أول برنامج Python', 'Lesson 1: First Python Program', '', 15, 'Python 3', '### دالة الطباعة\nنستخدم `print()` لعرض النصوص.', '### Print Function\nWe use `print()` to display text.', 'print : دالة لطباعة المخرجات على الشاشة', 'print : Function to output text on screen', 'print("Hello ICT!")']
       ]), 'Lessons');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-        ['Lesson_Key', 'Type', 'Question_Ar', 'Question_En', 'Option_A', 'Option_B', 'Option_C', 'Option_D', 'Correct_Answer', 'Keywords_For_Essay', 'Explanation_Ar'],
-        ['U1L1', 'MCQ', 'أي جهاز يربط الشبكة بالإنترنت؟', 'Which device connects a network to the Internet?', 'Router', 'Mouse', 'Monitor', 'Speaker', 'A', '', 'الراوتر يربط الشبكة المحلية بالإنترنت.'],
-        ['U2L1', 'ESSAY', 'ما وظيفة دالة print في بايثون؟', 'What does print() do in Python?', '', '', '', '', 'تعرض النصوص والقيم على الشاشة.', 'طباعة,عرض,شاشة,مخرجات,print', 'دالة print مخصصة لإظهار المخرجات.']
+        ['Lesson_Key', 'Type', 'Question_Ar', 'Question_En', 'Option_A', 'Option_B', 'Option_C', 'Option_D', 'Option_A_En', 'Option_B_En', 'Option_C_En', 'Option_D_En', 'Correct_Answer', 'Correct_Answer_En', 'Keywords_For_Essay', 'Explanation_Ar', 'Explanation_En'],
+        ['U1L1', 'MCQ', 'أي جهاز يربط الشبكة بالإنترنت؟', 'Which device connects a network to the Internet?', 'الراوتر', 'الفأرة', 'الشاشة', 'السماعة', 'Router', 'Mouse', 'Monitor', 'Speaker', 'A', '', '', 'الراوتر يربط الشبكة المحلية بالإنترنت.', 'Router connects a local network to the Internet.'],
+        ['U2L1', 'ESSAY', 'ما وظيفة دالة print في بايثون؟', 'What does print() do in Python?', '', '', '', '', '', '', '', '', 'تعرض النصوص والقيم على الشاشة.', 'Displays text and values on the screen.', 'طباعة,عرض,شاشة,مخرجات,print,display,output', 'دالة print مخصصة لإظهار المخرجات.', 'print() is used to display output.']
       ]), 'Questions');
       XLSX.writeFile(wb, `ICT_Full_Curriculum_Template_${targetGrade}.xlsx`);
       showToast(tPlain('تم تحميل قالب Excel متعدد الأوراق (3 شيتات) ✓', 'Multi-sheet Excel template downloaded ✓'));
@@ -4799,7 +4938,9 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
               examDurationMinutes: Number(l.examDurationMinutes || 0),
               labType: l.labType || 'HTML/CSS/JS',
               content: l.content || '',
+              contentEn: l.contentEn || '',
               flashcards: l.flashcards || '',
+              flashcardsEn: l.flashcardsEn || '',
               starterCode: l.starterCode || '',
               questions: Array.isArray(l.questions) ? l.questions : []
             }))
@@ -4906,7 +5047,6 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         const removedUnitIds = new Set(state.units.filter(u => targetGrades.has(u.grade)).map(u => u.id));
         state.units = state.units.filter(u => !targetGrades.has(u.grade));
         state.lessons = state.lessons.filter(l => !removedUnitIds.has(l.unitId));
-        // Prevent restricted students from holding stale deleted unit IDs & seeing 0 lessons
         getCleanStudentsForPersistence().forEach(st => {
           if (!targetGrades.has(st.grade) || !Array.isArray(st.unlockedUnits) || !st.unlockedUnits.length) return;
           if (unlockNewOnReplace) {
@@ -5916,8 +6056,8 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
         if (!les) { ui.activeLessonId = null; return renderStudentPortal(); }
         const hasVideo = !!sanitizeUrl(les.videoUrl);
         if (ui.lessonTab === 'video' && !hasVideo) ui.lessonTab = 'notes';
-        const cards = parseLessonCards(les.content);
-        const flashcards = parseFlashcards(les.flashcards);
+        const cards = parseLessonCards(getLessonContentForLang(les));
+        const flashcards = parseFlashcards(getLessonFlashcardsForLang(les));
         const questions = Array.isArray(les.questions) ? les.questions : [];
         const isPython = /python/i.test(les.labType || '');
         const draftCode = getLabDraftCode(les.id, les.starterCode || '');
@@ -6019,12 +6159,13 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
                 ${questions.map((q, i) => {
                   const det = ui.examSubmitted && ui.examResult ? ui.examResult.details.find(d => d.qId === q.id) : null;
                   const letters = ['A', 'B', 'C', 'D'];
-                  const rawOpts = Array.isArray(q.options) ? q.options : [];
+                  const rawOpts = getQuestionOptionsForLang(q);
                   const correctLetter = String(q.correctAnswer || '').trim().toUpperCase();
                   const correctIdx = letters.indexOf(correctLetter);
                   const correctFullText = (String(q.type || 'MCQ').toUpperCase() !== 'ESSAY' && correctIdx >= 0 && rawOpts[correctIdx])
                     ? `${correctLetter}) ${rawOpts[correctIdx]}`
-                    : String(q.correctAnswer || '');
+                    : getQuestionCorrectDisplayForLang(q);
+                  const qExplanation = getQuestionExplanationForLang(q);
                   return `
                     <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border ${det ? (det.isCorrect ? 'border-emerald-400' : 'border-rose-400') : 'border-slate-200 dark:border-slate-800'} space-y-3 shadow-sm">
                       <p class="text-sm font-black leading-relaxed"><span class="inline-block px-2 py-0.5 rounded-lg bg-mint-50 dark:bg-mint-950 text-mint-700 dark:text-mint-300 text-xs me-1.5">${i + 1}</span> ${escapeHtml(t(q.questionAr, q.questionEn || q.questionAr))}</p>
@@ -6056,7 +6197,7 @@ Browser : المتصفح الذي يقرأ أكواد الويب ويعرضها 
                           }).join('')}</div>`}
                       ${det ? `<div class="p-3 rounded-xl text-xs font-bold ${det.isCorrect ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'}">
                         ${det.isCorrect ? t('✅ إجابة صحيحة!', '✅ Correct!') : `${t('❌ الإجابة النموذجية:', '❌ Correct Answer:')} ${escapeHtml(correctFullText)}`}
-                        ${q.explanationAr ? `<p class="mt-1 opacity-90">💡 ${escapeHtml(q.explanationAr)}</p>` : ''}
+                        ${qExplanation ? `<p class="mt-1 opacity-90">💡 ${escapeHtml(qExplanation)}</p>` : ''}
                       </div>` : ''}
                     </div>`;
                 }).join('')}
