@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="scroll-smooth">
 <head>
@@ -109,7 +109,7 @@
   <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Global Modal Container -->
-  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+  <div id="modal-root" onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
     <div id="modal-box" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <h3 id="modal-title" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white"></h3>
@@ -134,11 +134,15 @@
     const SESSION_KEY = 'ict_academy_session_v3';
     const DEVICE_KEY  = 'ict_academy_device_id';
     const RATE_KEY    = 'ict_academy_rate_limit';
+    const WA_MODE_KEY = 'ict_academy_wa_mode';
+    const DEFAULT_FIREBASE_URL = 'https://eslam-ict-academy-default-rtdb.europe-west1.firebasedatabase.app/';
 
     let pendingConfirmCallback = null;
     let waWindowRef = null;
     let waDispatchList = [];
     let waDispatchSentSet = new Set();
+    let waDispatchErrors = {};
+    let waBatchSending = false;
     let selectedStudentIds = new Set();
     let lastGeneratedBatch = [];
     let cloudSyncInterval = null;
@@ -180,7 +184,14 @@
       return {
         version: 3,
         updatedAt: Date.now(),
-        cloudUrl: '',
+        cloudUrl: DEFAULT_FIREBASE_URL,
+        whatsappApi: {
+          enabled: false,
+          provider: 'greenapi', // 'greenapi' | 'ultramsg'
+          instanceId: '',
+          apiToken: '',
+          apiUrl: 'https://api.green-api.com'
+        },
         branding: {
           academyName: 'Mr. Eslam Magdy - ICT Academy',
           logoUrl: '',
@@ -430,11 +441,102 @@
       return digits;
     }
 
-    /** Open WhatsApp reusing a single named window instead of spawning dozens of tabs */
-    function launchWhatsApp(rawPhone, messageText) {
+    /** Per-device WhatsApp launch preference (web | business | personal | auto) */
+    function getAdminWaMode() {
+      const saved = localStorage.getItem(WA_MODE_KEY);
+      if (saved && ['web', 'business', 'personal', 'auto'].includes(saved)) return saved;
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      return isMobile ? 'business' : 'web';
+    }
+
+    function setAdminWaMode(mode) {
+      localStorage.setItem(WA_MODE_KEY, mode);
+      showToast(tPlain('تم حفظ وضع الواتساب لهذا الجهاز بنجاح.', 'WhatsApp mode saved for this device.'));
+      renderApp();
+    }
+
+    function selectDeviceWaMode(mode) {
+      if (state.whatsappApi && state.whatsappApi.enabled) {
+        state.whatsappApi.enabled = false;
+        saveState(true);
+      }
+      setAdminWaMode(mode);
+    }
+
+    /** Direct background WhatsApp API sender (no browser tab or app opened!) */
+    async function sendViaWhatsAppApi(rawPhone, messageText) {
+      const cfg = state.whatsappApi || {};
+      const phone = formatWhatsAppPhone(rawPhone);
+      if (!phone) return { ok: false, error: tPlain('رقم الهاتف غير مسجل', 'No phone number') };
+      if (!cfg.instanceId || !cfg.apiToken) return { ok: false, error: tPlain('بيانات API غير مكتملة', 'API credentials missing') };
+
+      try {
+        if (cfg.provider === 'ultramsg') {
+          const url = `https://api.ultramsg.com/${encodeURIComponent(cfg.instanceId.trim())}/messages/chat`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token: cfg.apiToken.trim(),
+              to: '+' + phone,
+              body: messageText
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
+          return { ok: true };
+        } else {
+          // Green-API (default, has free developer tier)
+          const base = (cfg.apiUrl || 'https://api.green-api.com').trim().replace(/\/+$/, '');
+          const url = `${base}/waInstance${encodeURIComponent(cfg.instanceId.trim())}/sendMessage/${encodeURIComponent(cfg.apiToken.trim())}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chatId: `${phone}@c.us`,
+              message: messageText
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || (!data.idMessage && data.error)) throw new Error(data.error || ('HTTP ' + res.status));
+          return { ok: true };
+        }
+      } catch (err) {
+        return { ok: false, error: err.message || 'Network error' };
+      }
+    }
+
+    /** Open WhatsApp smartly based on device mode (Web / Business / Personal / Public Visitor) */
+    function launchWhatsApp(rawPhone, messageText, isPublicVisitor = false) {
       const phone = formatWhatsAppPhone(rawPhone);
       const encoded = encodeURIComponent(messageText || '');
-      const url = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+      const isAndroid = /Android/i.test(navigator.userAgent);
+
+      if (isPublicVisitor) {
+        const pubUrl = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+        window.open(pubUrl, '_blank');
+        return;
+      }
+
+      const mode = getAdminWaMode();
+      let url = '';
+
+      if (mode === 'web') {
+        url = phone
+          ? `https://web.whatsapp.com/send?phone=${phone}&text=${encoded}`
+          : `https://web.whatsapp.com/send?text=${encoded}`;
+      } else if (mode === 'business' && isAndroid) {
+        // Opens WhatsApp Business directly on Android without opening personal WhatsApp
+        window.location.href = `intent://send?${phone ? 'phone=' + phone + '&' : ''}text=${encoded}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
+        return;
+      } else if (mode === 'personal' && isAndroid) {
+        // Opens Personal WhatsApp directly on Android
+        window.location.href = `intent://send?${phone ? 'phone=' + phone + '&' : ''}text=${encoded}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
+        return;
+      } else {
+        url = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+      }
+
       try {
         waWindowRef = window.open(url, 'ict_whatsapp_window');
         if (waWindowRef) waWindowRef.focus();
@@ -597,7 +699,9 @@
       return {
         ...def,
         ...loaded,
-        branding: { ...def.branding, ...(loaded.branding || {}) },
+        cloudUrl: (loaded && loaded.cloudUrl && isValidFirebaseUrl(loaded.cloudUrl)) ? loaded.cloudUrl : DEFAULT_FIREBASE_URL,
+        whatsappApi: { ...def.whatsappApi, ...(loaded?.whatsappApi || {}) },
+        branding: { ...def.branding, ...(loaded?.branding || {}) },
         admins: Array.isArray(loaded.admins) && loaded.admins.length ? loaded.admins : def.admins,
         stages: Array.isArray(loaded.stages) && loaded.stages.length ? loaded.stages : def.stages,
         units: Array.isArray(loaded.units) ? loaded.units : def.units,
@@ -1021,7 +1125,7 @@
     }
 
     function openBookingWhatsApp() {
-      launchWhatsApp(state.branding.whatsappPhone, state.branding.whatsappMessage);
+      launchWhatsApp(state.branding.whatsappPhone, state.branding.whatsappMessage, true);
     }
 
     // =========================================================================
@@ -1810,7 +1914,7 @@
                 </select>
               </div>
               <div class="md:col-span-5">
-                <input type="text" value="${escapeHtml(ui.filterSearch)}" oninput="ui.filterSearch=this.value;renderApp()" placeholder="${tPlain('ابحث باسم الوحدة أو الدرس...', 'Search unit or lesson...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+                <input id="content-filter-search" type="text" value="${escapeHtml(ui.filterSearch)}" oninput="handleContentSearchInput(this.value)" placeholder="${tPlain('ابحث باسم الوحدة أو الدرس...', 'Search unit or lesson...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
               </div>
               <div class="md:col-span-3 flex items-center gap-1.5">
                 <button type="button" onclick="toggleAllUnitAccordions(true)" class="flex-1 px-2.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-extrabold">${t('فتح الكل', 'Expand All')}</button>
@@ -1893,6 +1997,17 @@
       ui.filterStageId = stageId;
       ui.filterUnitId = 'all';
       renderApp();
+    }
+
+    function handleContentSearchInput(val) {
+      ui.filterSearch = val;
+      renderApp();
+      const input = document.getElementById('content-filter-search');
+      if (input) {
+        input.focus();
+        const len = input.value.length;
+        input.setSelectionRange(len, len);
+      }
     }
 
     function toggleAllUnitAccordions(expand) {
@@ -2524,12 +2639,17 @@
             <div>
               <label class="block text-xs font-bold mb-1.5">${t('الوحدات المسموحة (اتركها فارغة لفتح كل وحدات المرحلة)', 'Allowed Units (Leave unchecked to allow all stage units)')}</label>
               <div id="gen-units-container" class="flex flex-wrap gap-2">
-                ${state.units.map(u => `
-                  <label class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                    <input type="checkbox" name="gen_units" value="${u.id}" class="accent-mint-600" />
-                    <span>${escapeHtml(u.titleAr)}</span>
-                  </label>
-                `).join('')}
+                ${(() => {
+                  const firstStageId = state.stages[0]?.id;
+                  const stageUnits = firstStageId ? state.units.filter(u => u.stageId === firstStageId) : state.units;
+                  const list = stageUnits.length ? stageUnits : state.units;
+                  return list.map(u => `
+                    <label class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" name="gen_units" value="${u.id}" class="accent-mint-600" />
+                      <span>${escapeHtml(u.titleAr)}</span>
+                    </label>
+                  `).join('');
+                })()}
               </div>
             </div>
 
@@ -2549,6 +2669,38 @@
 
           <!-- Students Table & Bulk WhatsApp / Export Actions -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-sm">
+            <!-- Smart WhatsApp Mode & Direct Background API Bar -->
+            <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="zap" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                  <span class="text-xs font-black text-emerald-900 dark:text-emerald-200">
+                    ${t('طريقة إرسال رسائل الواتساب لهذا الجهاز:', 'WhatsApp Sending Mode for this Device:')}
+                  </span>
+                </div>
+                <button type="button" onclick="openWhatsAppApiModal()" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 transition ${state.whatsappApi?.enabled ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'}">
+                  <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                  <span>${state.whatsappApi?.enabled ? t('الإرسال المباشر API مُفعّل ⚡', 'Direct API Active ⚡') : t('تفعيل الإرسال المباشر بدون فتح واتساب (API)', 'Setup Direct API (No Tab)')}</span>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${[
+                  { id: 'web', icon: 'monitor', ar: 'كمبيوتر (واتساب ويب - نفس التبويب)', en: 'PC (WhatsApp Web)' },
+                  { id: 'business', icon: 'briefcase', ar: 'موبايل (واتساب بيزنس)', en: 'Mobile (Business)' },
+                  { id: 'personal', icon: 'smartphone', ar: 'موبايل (واتساب عادي)', en: 'Mobile (Personal)' }
+                ].map(m => {
+                  const active = !state.whatsappApi?.enabled && getAdminWaMode() === m.id;
+                  return `
+                    <button type="button" onclick="selectDeviceWaMode('${m.id}')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 transition ${active ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-400'}">
+                      <i data-lucide="${m.icon}" class="w-3.5 h-3.5"></i>
+                      <span>${t(m.ar, m.en)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
             <div class="flex flex-wrap items-center justify-between gap-2.5">
               <h3 class="text-base font-black">${t('جدول حسابات الطلاب', 'Student Accounts')} (${state.students.length})</h3>
               <div class="flex flex-wrap items-center gap-2">
@@ -2613,8 +2765,11 @@
                             <td class="py-3 px-2 text-end">
                               <div class="inline-flex items-center gap-1">
                                 <button type="button" onclick="sendSingleStudentWA('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold flex items-center gap-1">
-                                  <i data-lucide="send" class="w-3 h-3"></i>
-                                  <span>${t('إرسال لرقمه', 'WhatsApp')}</span>
+                                  <i data-lucide="${state.whatsappApi?.enabled ? 'zap' : 'send'}" class="w-3 h-3"></i>
+                                  <span>${state.whatsappApi?.enabled ? t('إرسال فوري', 'Auto Send') : t('إرسال لرقمه', 'WhatsApp')}</span>
+                                </button>
+                                <button type="button" onclick="copySingleStudentCredentials('${s.id}')" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${tPlain('نسخ الرسالة', 'Copy Message')}">
+                                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                                 </button>
                                 <button type="button" onclick="toggleStudentActive('${s.id}')" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200" title="Suspend/Activate">
                                   <i data-lucide="${s.active ? 'pause' : 'play'}" class="w-3.5 h-3.5"></i>
@@ -2645,22 +2800,54 @@
       if (phonesEl && pcEl) pcEl.textContent = String(phonesEl.value.split('\n').map(s => normalizePhoneDigits(s)).filter(Boolean).length);
     }
 
+    function refreshGenUnitsChecklist() {
+      const stageId = document.getElementById('gen-stage')?.value;
+      const container = document.getElementById('gen-units-container');
+      if (!container) return;
+      const stageUnits = stageId ? state.units.filter(u => u.stageId === stageId) : state.units;
+      const list = stageUnits.length ? stageUnits : state.units;
+      container.innerHTML = list.map(u => `
+        <label class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" name="gen_units" value="${u.id}" class="accent-mint-600" />
+          <span>${escapeHtml(u.titleAr)}</span>
+        </label>
+      `).join('');
+    }
+
+    /** Smart paste handler: auto-splits 2-column Name + Phone pastes from Excel / Google Sheets */
     function handleSmartNamesPaste(e) {
-      const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
-      if (!pasted.includes('\t')) return;
-      e.preventDefault();
-      const rows = pasted.split(/\r?\n/).map(r => r.trim()).filter(Boolean);
+      const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const hasPairs = lines.some(l => l.includes('\t') || /[,;|]/.test(l));
+      if (!hasPairs) {
+        setTimeout(updateGenCounts, 0);
+        return;
+      }
+
       const namesOut = [];
       const phonesOut = [];
-      rows.forEach(row => {
-        const cols = row.split('\t').map(c => c.trim());
-        const phoneCol = cols.find(c => normalizePhoneDigits(c).length >= 9);
-        const nameCol = cols.find(c => c !== phoneCol && c.length > 0) || cols[0] || '';
-        if (nameCol || phoneCol) {
-          namesOut.push(nameCol);
-          phonesOut.push(phoneCol ? normalizePhoneDigits(phoneCol) : '');
+      lines.forEach(line => {
+        const parts = line.split(/\t|[,;|]/).map(p => p.trim()).filter(Boolean);
+        if (parts.length < 2) {
+          namesOut.push(line);
+          phonesOut.push('');
+          return;
         }
+        const phonePart = parts.find(p => {
+          const digits = normalizePhoneDigits(p);
+          return digits.length >= 9 && digits.length <= 15 && !/[a-zA-Z\u0600-\u06FF]/.test(p.replace(/[٠-٩]/g, ''));
+        }) || '';
+        const namePart = parts.find(p => p !== phonePart) || parts[0];
+        namesOut.push(namePart);
+        phonesOut.push(normalizePhoneDigits(phonePart));
       });
+
+      if (!phonesOut.some(Boolean)) {
+        setTimeout(updateGenCounts, 0);
+        return;
+      }
+
+      e.preventDefault();
       const namesEl = document.getElementById('gen-names');
       const phonesEl = document.getElementById('gen-phones');
       if (namesEl) namesEl.value = (namesEl.value.trim() ? namesEl.value.trim() + '\n' : '') + namesOut.join('\n');
@@ -2830,13 +3017,121 @@
       return `أهلاً بك يا ${s.name} في ${state.branding.academyName} 🚀\n\nبيانات الدخول الخاصة بك:\n• الرابط: ${link}\n• اسم المستخدم: ${s.username}\n• كلمة المرور: ${s.password}\n\nبالتوفيق والتفوق دائماً!`;
     }
 
-    function sendSingleStudentWA(id) {
+    function copySingleStudentCredentials(id) {
       const s = state.students.find(x => x.id === id);
       if (!s) return;
+      copyTextToClipboard(buildStudentCredentialsMessage(s), tPlain(`تم نسخ رسالة ${s.name} بنجاح!`, `Copied message for ${s.name}!`));
+    }
+
+    async function sendSingleStudentWA(id) {
+      const s = state.students.find(x => x.id === id);
+      if (!s) return;
+      const msg = buildStudentCredentialsMessage(s);
+
+      if (state.whatsappApi?.enabled) {
+        if (!s.phone) {
+          showToast(tPlain('سجّل رقم واتساب الطالب أولاً للإرسال المباشر عبر API.', 'Add student phone first for direct API sending.'), 'warning');
+          return;
+        }
+        showToast(tPlain(`جاري إرسال الرسالة إلى ${s.name} في الخلفية...`, `Sending to ${s.name} in background...`), 'info');
+        const res = await sendViaWhatsAppApi(s.phone, msg);
+        if (res.ok) {
+          showToast(tPlain(`تم إرسال رسالة واتساب إلى ${s.name} بنجاح بدون فتح واتساب ⚡`, `Sent WhatsApp to ${s.name} directly ⚡`));
+        } else {
+          showToast(tPlain(`تعذر الإرسال عبر API (${res.error}). تأكد من اتصال Green-API.`, `API Send failed (${res.error}).`), 'error');
+        }
+        return;
+      }
+
       if (!s.phone) {
         showToast(tPlain('لم يتم تسجيل رقم واتساب لهذا الطالب بعد؛ سيتم فتح واتساب لاختيار جهة الاتصال.', 'No phone saved; WhatsApp will let you pick a contact.'), 'warning');
       }
-      launchWhatsApp(s.phone, buildStudentCredentialsMessage(s));
+      launchWhatsApp(s.phone, msg, false);
+    }
+
+    function openWhatsAppApiModal() {
+      if (!requireAdminPerm('students')) return;
+      const cfg = state.whatsappApi || { enabled: false, provider: 'greenapi', instanceId: '', apiToken: '', apiUrl: 'https://api.green-api.com' };
+      openModal(t('إعداد الإرسال المباشر عبر واتساب (بدون فتح التطبيق)', 'Setup Direct Background WhatsApp API'), `
+        <form onsubmit="saveWhatsAppApiSettings(event)" class="space-y-4">
+          <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs leading-relaxed text-emerald-900 dark:text-emerald-200">
+            ${t('عند تفعيل هذه الميزة، ستقوم المنصة بإرسال بيانات الدخول لجميع الطلاب في الخلفية بضغطة زر واحدة دون فتح واتساب أو أي تبويبات جديدة.', 'When enabled, the platform sends WhatsApp messages directly in the background without opening WhatsApp.')}
+          </div>
+
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+            <input id="wa-api-enabled" type="checkbox" ${cfg.enabled ? 'checked' : ''} class="accent-emerald-600 w-4 h-4" />
+            <span class="text-xs font-black">${t('تفعيل الإرسال المباشر في الخلفية (Direct API)', 'Enable Direct Background API Sending')}</span>
+          </label>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">${t('مزود الخدمة (Provider)', 'API Provider')}</label>
+              <select id="wa-api-provider" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                <option value="greenapi" ${cfg.provider === 'greenapi' ? 'selected' : ''}>Green-API (يوجد باقة مجانية)</option>
+                <option value="ultramsg" ${cfg.provider === 'ultramsg' ? 'selected' : ''}>UltraMsg</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">API URL (Green-API فقط)</label>
+              <input id="wa-api-url" dir="ltr" value="${escapeHtml(cfg.apiUrl || 'https://api.green-api.com')}" placeholder="https://api.green-api.com" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">Instance ID (idInstance)</label>
+              <input id="wa-api-instance" dir="ltr" value="${escapeHtml(cfg.instanceId || '')}" placeholder="7103xxxxxx" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">API Token (apiTokenInstance)</label>
+              <input id="wa-api-token" dir="ltr" type="password" value="${escapeHtml(cfg.apiToken || '')}" placeholder="xxxxxxxxxxxxxxxx" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" onclick="testWhatsAppApiConnection()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">
+              ${t('اختبار الإرسال على رقمي الآن', 'Send Test to My Phone')}
+            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${t('إلغاء', 'Cancel')}</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">${t('حفظ الإعدادات', 'Save Settings')}</button>
+            </div>
+          </div>
+        </form>
+      `, 'max-w-xl');
+    }
+
+    function readWhatsAppApiForm() {
+      return {
+        enabled: Boolean(document.getElementById('wa-api-enabled')?.checked),
+        provider: document.getElementById('wa-api-provider')?.value || 'greenapi',
+        apiUrl: (document.getElementById('wa-api-url')?.value || 'https://api.green-api.com').trim(),
+        instanceId: (document.getElementById('wa-api-instance')?.value || '').trim(),
+        apiToken: (document.getElementById('wa-api-token')?.value || '').trim()
+      };
+    }
+
+    function saveWhatsAppApiSettings(e) {
+      e.preventDefault();
+      if (!requireAdminPerm('students')) return;
+      state.whatsappApi = readWhatsAppApiForm();
+      saveState(true);
+      closeModal();
+      showToast(tPlain('تم حفظ إعدادات WhatsApp API بنجاح ⚡', 'WhatsApp API settings saved ⚡'));
+      renderApp();
+    }
+
+    async function testWhatsAppApiConnection() {
+      state.whatsappApi = readWhatsAppApiForm();
+      const myPhone = state.branding.whatsappPhone;
+      if (!myPhone || myPhone === '201000000000') {
+        showToast(tPlain('أدخل رقم الواتساب الخاص بك أولاً في تبويب "الهوية والواجهة".', 'Set your real WhatsApp number in Branding tab first.'), 'warning');
+        return;
+      }
+      showToast(tPlain('جاري إرسال رسالة تجريبية لرقمك...', 'Sending test message...'), 'info');
+      const res = await sendViaWhatsAppApi(myPhone, `اختبار ناجح من منصة ${state.branding.academyName} ✅ الإرسال المباشر يعمل بنجاح!`);
+      if (res.ok) showToast(tPlain('نجح الاختبار! وصلتك رسالة تجريبية على واتساب الآن ✅', 'Test succeeded! Check your WhatsApp ✅'));
+      else showToast(tPlain(`فشل الاختبار: ${res.error}`, `Test failed: ${res.error}`), 'error');
     }
 
     function openWhatsAppDispatchModal(mode) {
@@ -2852,37 +3147,54 @@
         return;
       }
       waDispatchSentSet = new Set();
+      waDispatchErrors = {};
+      waBatchSending = false;
       renderWhatsAppDispatchModal();
     }
 
     function renderWhatsAppDispatchModal() {
+      const apiOn = Boolean(state.whatsappApi?.enabled);
       const nextIdx = waDispatchList.findIndex(s => !waDispatchSentSet.has(s.id));
       openModal(t(`إرسال بيانات الدخول عبر واتساب (${waDispatchSentSet.size}/${waDispatchList.length})`, `WhatsApp Dispatch (${waDispatchSentSet.size}/${waDispatchList.length})`), `
         <div class="space-y-4">
-          <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs font-bold text-emerald-800 dark:text-emerald-200">
-              ${t('يتم الإرسال في نافذة واتساب واحدة موحدة لكل طالب على رقمه المسجل بدون فتح تبويبات مكررة.', 'Sends in a single reused WhatsApp window directly to each student’s phone.')}
+          <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-2.5">
+            <p class="text-xs font-bold text-emerald-800 dark:text-emerald-200 flex-1 min-w-[200px]">
+              ${apiOn
+                ? t('وضع الإرسال المباشر (API) مُفعّل ⚡: اضغط الزر لإرسال الرسائل لجميع الطلاب تلقائياً في الخلفية بدون فتح واتساب!', 'Direct API Active ⚡: Click to auto-send to all students in the background!')
+                : t('يتم الإرسال باستخدام وضع جهازك المختار في نافذة واحدة موحدة (يمكنك تفعيل API للإرسال التلقائي بدون فتح واتساب).', 'Sending using your device WhatsApp mode in a single reused window.')}
             </p>
-            ${nextIdx >= 0 ? `
+            ${apiOn ? `
+              <button type="button" onclick="dispatchAllViaApi()" ${waBatchSending || nextIdx < 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="zap" class="w-4 h-4"></i>
+                <span>${waBatchSending ? t('جاري الإرسال التلقائي...', 'Auto-Sending...') : (nextIdx < 0 ? t('تم الإرسال للجميع ✓', 'All Sent ✓') : t(`إرسال تلقائي للكل الآن (${waDispatchList.length - waDispatchSentSet.size})`, `Auto-Send All (${waDispatchList.length - waDispatchSentSet.size})`))}</span>
+              </button>
+            ` : (nextIdx >= 0 ? `
               <button type="button" onclick="dispatchOneWA(${nextIdx})" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm">
                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
                 <span>${t(`إرسال للطالب التالي (${waDispatchList[nextIdx].name})`, `Send Next (${waDispatchList[nextIdx].name})`)}</span>
               </button>
-            ` : `<span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">${t('تم الإرسال للجميع ✓', 'All Sent ✓')}</span>`}
+            ` : `<span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">${t('تم الإرسال للجميع ✓', 'All Sent ✓')}</span>`)}
           </div>
 
           <div class="space-y-2 max-h-80 overflow-y-auto">
             ${waDispatchList.map((s, idx) => {
               const sent = waDispatchSentSet.has(s.id);
+              const errMsg = waDispatchErrors[s.id];
               return `
-                <div class="p-3 rounded-xl border ${sent ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-2">
-                  <div class="text-xs">
-                    <p class="font-extrabold">${escapeHtml(s.name)}</p>
+                <div class="p-3 rounded-xl border ${sent ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800' : (errMsg ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700')} flex items-center justify-between gap-2">
+                  <div class="text-xs min-w-0">
+                    <p class="font-extrabold truncate">${escapeHtml(s.name)}</p>
                     <p dir="ltr" class="font-mono text-[11px] text-slate-500">${s.phone ? escapeHtml(s.phone) : t('بدون رقم', 'No phone')} • ${escapeHtml(s.username)}</p>
+                    ${errMsg ? `<p class="text-[10px] font-bold text-rose-600 mt-0.5">${escapeHtml(errMsg)}</p>` : ''}
                   </div>
-                  <button type="button" onclick="dispatchOneWA(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${sent ? 'bg-slate-200 dark:bg-slate-800 text-slate-600' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
-                    ${sent ? t('تم الإرسال ✓', 'Sent ✓') : t('إرسال الآن', 'Send Now')}
-                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="copySingleStudentCredentials('${s.id}')" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="${tPlain('نسخ', 'Copy')}">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="dispatchOneWA(${idx})" ${waBatchSending ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${sent ? 'bg-slate-200 dark:bg-slate-800 text-slate-600' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                      ${sent ? t('تم الإرسال ✓', 'Sent ✓') : t('إرسال الآن', 'Send Now')}
+                    </button>
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -2891,12 +3203,51 @@
       `, 'max-w-xl');
     }
 
-    function dispatchOneWA(idx) {
+    async function dispatchOneWA(idx) {
       const s = waDispatchList[idx];
       if (!s) return;
+      const msg = buildStudentCredentialsMessage(s);
+
+      if (state.whatsappApi?.enabled) {
+        const res = await sendViaWhatsAppApi(s.phone, msg);
+        if (res.ok) {
+          waDispatchSentSet.add(s.id);
+          delete waDispatchErrors[s.id];
+        } else {
+          waDispatchErrors[s.id] = res.error;
+        }
+        renderWhatsAppDispatchModal();
+        return;
+      }
+
       waDispatchSentSet.add(s.id);
-      launchWhatsApp(s.phone, buildStudentCredentialsMessage(s));
+      launchWhatsApp(s.phone, msg, false);
       renderWhatsAppDispatchModal();
+    }
+
+    async function dispatchAllViaApi() {
+      if (waBatchSending || !state.whatsappApi?.enabled) return;
+      waBatchSending = true;
+      renderWhatsAppDispatchModal();
+      for (let i = 0; i < waDispatchList.length; i++) {
+        const s = waDispatchList[i];
+        if (waDispatchSentSet.has(s.id)) continue;
+        const res = await sendViaWhatsAppApi(s.phone, buildStudentCredentialsMessage(s));
+        if (res.ok) {
+          waDispatchSentSet.add(s.id);
+          delete waDispatchErrors[s.id];
+        } else {
+          waDispatchErrors[s.id] = res.error;
+        }
+        renderWhatsAppDispatchModal();
+        // Safe 1.5s delay between messages to protect your WhatsApp account
+        if (i < waDispatchList.length - 1) {
+          await new Promise(r => setTimeout(r, 1500));
+        }
+      }
+      waBatchSending = false;
+      renderWhatsAppDispatchModal();
+      showToast(tPlain(`انتهى الإرسال التلقائي (${waDispatchSentSet.size}/${waDispatchList.length}) ✅`, `Auto-dispatch finished (${waDispatchSentSet.size}/${waDispatchList.length}) ✅`));
     }
 
     function resetStudentDevice(id) {
@@ -3040,6 +3391,13 @@
 
       return `
         <form onsubmit="saveBrandingSettings(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-sm">
+          ${b.whatsappPhone === '201000000000' || !b.whatsappPhone ? `
+            <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-amber-600"></i>
+              <span>${t('تنبيه مهم: رقم الواتساب الخاص بالحجز ما زال على الرقم الافتراضي (201000000000)! اكتبه بالأسفل واضغط "حفظ إعدادات الواجهة والهوية" ليتحدث عند كل الطلاب والزوار فوراً.', 'Warning: Booking WhatsApp number is still default (201000000000). Update and save below!')}</span>
+            </div>
+          ` : ''}
+
           <h3 class="text-base font-black flex items-center gap-2">
             <i data-lucide="palette" class="w-5 h-5 text-mint-600"></i>
             <span>${t('تخصيص اسم المنصة، اللوجو، الصور الدعائية، والواتساب', 'Customize Academy Name, Logo, Hero Image & WhatsApp')}</span>
@@ -3329,7 +3687,10 @@
     window.onload = function () {
       initApp();
     };
+
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeModal();
+    });
   </script>
 </body>
 </html>
-```
