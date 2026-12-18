@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -250,6 +250,8 @@
       role: null,
       currentStudentId: null,
       adminTab: 'students',
+      activeAdminPerms: null, // null = full super admin, object = sub-admin permissions
+      activeAdminName: '',
       activeLessonId: null,
       lessonTab: 'notes',
       examAnswers: {},
@@ -275,7 +277,7 @@
       curriculumGradeFilter: 'all',
       gradesSearch: '',
       gradesGradeFilter: 'all',
-      promptType: 'full_book' // 'full_book' | 'single_lesson' | 'questions_only' | 'certified_exam'
+      promptType: 'full_book'
     };
 
     window.__certLookup = {};
@@ -363,7 +365,8 @@
       students: [],
       grades: [],
       deletedGradeIds: [],
-      admin: { username: 'admin', passwordHash: '', activeUnlockTokenHash: '' }
+      admin: { username: 'admin', passwordHash: '', activeUnlockTokenHash: '' },
+      admins: [] // Additional sub-admins with granular permissions
     };
 
     let state = loadLocalState();
@@ -438,6 +441,17 @@
     }
     function toggleLang() { cycleLang(); }
     function getLangBtnLabel() { return ui.lang === 'ar' ? 'عربي' : (ui.lang === 'en' ? 'EN' : 'ع+EN'); }
+
+    function hasAdminPerm(permKey) {
+      if (ui.role !== 'admin') return false;
+      if (!ui.activeAdminPerms) return true; // Super Admin
+      return !!ui.activeAdminPerms[permKey];
+    }
+
+    function getFirstAllowedAdminTab() {
+      const order = ['students', 'curriculum', 'grades', 'branding'];
+      return order.find(k => hasAdminPerm(k)) || 'students';
+    }
 
     function getGradeDisplayName(gradeId) {
       const g = GRADES.find(x => x.id === gradeId);
@@ -961,7 +975,8 @@ ${commonRules}`;
       const deletedSet = new Set(deletedGradeIds);
       const grades = normalizeCollection(d.grades).filter(g => g && (!g.id || !deletedSet.has(String(g.id)))).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
       const admin = { ...DEFAULT_STATE.admin, ...(d.admin || {}) };
-      return { branding, units, lessons, students, grades, deletedGradeIds, admin };
+      const admins = normalizeCollection(d.admins);
+      return { branding, units, lessons, students, grades, deletedGradeIds, admin, admins };
     }
 
     function loadLocalState() {
@@ -975,7 +990,7 @@ ${commonRules}`;
       try {
         localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify({
           branding: state.branding || DEFAULT_STATE.branding, units: [], lessons: [], students: [], grades: [], deletedGradeIds: [],
-          admin: { username: 'admin', passwordHash: '' }
+          admin: { username: 'admin', passwordHash: '' }, admins: []
         }));
       } catch {}
     }
@@ -991,7 +1006,8 @@ ${commonRules}`;
           role: ui.role, currentStudentId: ui.currentStudentId,
           activeLessonId: ui.role === 'student' ? (ui.activeLessonId || null) : null,
           lessonTab: ui.role === 'student' ? (ui.lessonTab || 'notes') : 'notes',
-          adminTab: ui.adminTab, isAdminPreview: !!ui.isAdminPreview, previewGrade: ui.previewGrade || null,
+          adminTab: ui.adminTab, activeAdminPerms: ui.activeAdminPerms || null, activeAdminName: ui.activeAdminName || '',
+          isAdminPreview: !!ui.isAdminPreview, previewGrade: ui.previewGrade || null,
           adminVaultKey: ui.adminVaultKey || null, adminUnlockToken: ui.adminUnlockToken || null,
           fbAuthIdToken: ui.fbAuthIdToken || null, fbAuthRefreshToken: ui.fbAuthRefreshToken || null,
           fbAuthExpiresAt: ui.fbAuthExpiresAt || 0, fbAdminUid: ui.fbAdminUid || null,
@@ -1012,6 +1028,8 @@ ${commonRules}`;
         if (sess.fbAuthExpiresAt) ui.fbAuthExpiresAt = Number(sess.fbAuthExpiresAt) || 0;
         if (sess.fbAdminUid) ui.fbAdminUid = sess.fbAdminUid;
         if (sess.studentAuthToken) ui.studentAuthToken = sess.studentAuthToken;
+        if (sess.activeAdminPerms) ui.activeAdminPerms = sess.activeAdminPerms;
+        if (sess.activeAdminName) ui.activeAdminName = sess.activeAdminName;
         if (sess.isAdminPreview) {
           const pGrade = sess.previewGrade || (GRADES[0] && GRADES[0].id) || 'p4';
           ui.isAdminPreview = true; ui.previewGrade = pGrade;
@@ -1165,15 +1183,7 @@ ${commonRules}`;
       window.__v4Active = !!flag;
       try { if (flag) localStorage.setItem(STORAGE_KEY_V4_ACTIVE, '1'); else localStorage.removeItem(STORAGE_KEY_V4_ACTIVE); } catch {}
     }
-    function generateRandomVaultKey() {
-      if (window.crypto && window.crypto.getRandomValues) {
-        return Array.from(window.crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-      return Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-    }
     async function computeStudentAuthToken(username, password) { return await sha256Hex(`${String(username || '').trim().toLowerCase()}:${String(password || '').trim()}`); }
-    async function computeAdminUnlockToken(username, password) { return await sha256Hex(`${String(username || '').trim().toLowerCase()}:${String(password || '').trim()}::ICT_ADMIN_UNLOCK_V4`); }
-    async function computeLegacyAdminUnlockToken(password) { return await sha256Hex(`${String(password || '').trim()}::ICT_ADMIN_UNLOCK_V4`); }
     async function verifyAdminPasswordCompat(enteredPwd) {
       const pwd = String(enteredPwd || '').trim();
       if (!pwd) return false;
@@ -1252,7 +1262,7 @@ ${commonRules}`;
 
     async function pushAllV4AdminData(silent = false) {
       if (!ui.adminVaultKey) { if (!silent) openSecurityPrivacyModal(); return false; }
-      const ok = await pushV4TargetToCloud(['branding', 'units', 'lessons', 'students', 'admin', 'deletedGradeIds']);
+      const ok = await pushV4TargetToCloud(['branding', 'units', 'lessons', 'students', 'admin', 'admins', 'deletedGradeIds']);
       let gradesOk = false;
       if (ok) {
         try { gradesOk = await syncV4GradesAndLeaderboard(); } catch { gradesOk = false; }
@@ -1294,13 +1304,14 @@ ${commonRules}`;
         return false;
       }
       const vk = ui.adminVaultKey;
-      const targets = (cloudTarget === true || cloudTarget === 'all') ? ['branding', 'units', 'lessons', 'students', 'admin', 'deletedGradeIds'] : (Array.isArray(cloudTarget) ? cloudTarget : [cloudTarget]);
+      const targets = (cloudTarget === true || cloudTarget === 'all') ? ['branding', 'units', 'lessons', 'students', 'admin', 'admins', 'deletedGradeIds'] : (Array.isArray(cloudTarget) ? cloudTarget : [cloudTarget]);
       ui.syncStatus = 'syncing'; updateSyncBadgeDOM();
       try {
         if (targets.includes('branding')) await Promise.all([v4PutJson('public/branding', state.branding, true), v4PutJson(`admin_vault/${vk}/branding`, state.branding, true)]);
         if (targets.includes('units') || targets.includes('lessons')) await Promise.all([v4PutJson(`admin_vault/${vk}/units`, state.units, true), v4PutJson(`admin_vault/${vk}/lessons`, state.lessons, true), syncV4CurriculumAllGrades()]);
         if (targets.includes('students')) { await syncV4StudentsAuth(window.__v4LastSyncedStudents || []); await v4PutJson(`admin_vault/${vk}/students`, getCleanStudentsForPersistence(), true); }
         if (targets.includes('admin')) await v4PutJson(`admin_vault/${vk}/admin`, state.admin, true);
+        if (targets.includes('admins')) await v4PutJson(`admin_vault/${vk}/admins`, state.admins || [], true);
         if (targets.includes('deletedGradeIds')) await v4PutJson(`admin_vault/${vk}/deletedGradeIds`, state.deletedGradeIds || [], true);
         ui.syncStatus = 'ok'; updateSyncBadgeDOM(); return true;
       } catch (err) {
@@ -1333,7 +1344,8 @@ ${commonRules}`;
       }
       const merged = mergeWithDefaults(vault);
       state.branding = merged.branding; state.units = merged.units; state.lessons = merged.lessons;
-      state.students = merged.students; state.admin = merged.admin; state.deletedGradeIds = merged.deletedGradeIds || [];
+      state.students = merged.students; state.admin = merged.admin; state.admins = merged.admins || [];
+      state.deletedGradeIds = merged.deletedGradeIds || [];
       const deletedSet = new Set(state.deletedGradeIds.map(String));
       const gradesById = {};
       (merged.grades || []).forEach(g => { if (g && g.id && !deletedSet.has(String(g.id))) gradesById[g.id] = g; });
@@ -1455,7 +1467,7 @@ ${commonRules}`;
     }
 
     // =========================================================================
-    // 6. AUTHENTICATION & LOGIN/LOGOUT
+    // 6. AUTHENTICATION, SUB-ADMINS & LOGIN/LOGOUT
     // =========================================================================
     function checkLoginRateLimit() {
       try {
@@ -1487,7 +1499,8 @@ ${commonRules}`;
           if (authCfg.apiKey) {
             try {
               const authRes = await fbAuthSignIn(username, password);
-              ui.role = 'admin'; ui.currentStudentId = null; ui.activeLessonId = null;
+              ui.role = 'admin'; ui.activeAdminPerms = null; ui.activeAdminName = state.branding.teacherName || 'Super Admin';
+              ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = 'students';
               saveFbAuthConfig(authCfg.apiKey, authRes.email || username, authCfg.adminUid);
               const guard = await v4FetchJson('vault_guard', true);
               if (guard && guard.key) { ui.adminVaultKey = guard.key; setV4PrivacyActive(true); await pullV4AdminData(true); }
@@ -1498,6 +1511,22 @@ ${commonRules}`;
               return showToast(tPlain('فشل تسجيل الدخول في Firebase Auth: ' + (err && err.message || ''), 'Auth failed'), 'error');
             }
           }
+        }
+        // Check local/cloud Super Admin
+        const adminUser = String((state.admin && state.admin.username) || 'admin').trim().toLowerCase();
+        if (!isV4PrivacyActive() && username.toLowerCase() === adminUser && (await verifyAdminPasswordCompat(password))) {
+          clearFailedLogin(); ui.role = 'admin'; ui.activeAdminPerms = null; ui.activeAdminName = state.branding.teacherName || 'Admin';
+          ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = 'students'; saveSession(); renderApp();
+          return showToast(tPlain('أهلاً بك يا مستر في لوحة التحكم 👋', 'Welcome back, Admin 👋'));
+        }
+        // Check Sub-Admins with permissions
+        const subAdmins = Array.isArray(state.admins) ? state.admins : [];
+        const enteredHash = await sha256Hex(password);
+        const foundSub = subAdmins.find(a => a && !a.disabled && String(a.username || '').trim().toLowerCase() === username.toLowerCase() && (a.passwordHash === enteredHash || a.password === password));
+        if (foundSub) {
+          clearFailedLogin(); ui.role = 'admin'; ui.activeAdminPerms = foundSub.permissions || {}; ui.activeAdminName = foundSub.name || foundSub.username;
+          ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = getFirstAllowedAdminTab(); saveSession(); renderApp();
+          return showToast(tPlain(`أهلاً بك يا ${ui.activeAdminName} 👋`, `Welcome ${ui.activeAdminName} 👋`));
         }
         if (isV4PrivacyActive()) {
           const studentToken = await computeStudentAuthToken(username, password);
@@ -1510,11 +1539,6 @@ ${commonRules}`;
           }
           recordFailedLogin();
           return showToast(tPlain('اسم المستخدم أو كلمة المرور غير صحيحة!', 'Invalid credentials!'), 'error');
-        }
-        const adminUser = String((state.admin && state.admin.username) || 'admin').trim().toLowerCase();
-        if (username.toLowerCase() === adminUser && (await verifyAdminPasswordCompat(password))) {
-          clearFailedLogin(); ui.role = 'admin'; ui.currentStudentId = null; ui.activeLessonId = null; saveSession(); renderApp();
-          return showToast(tPlain('أهلاً بك يا مستر في لوحة التحكم 👋', 'Welcome back, Admin 👋'));
         }
         const student = state.students.find(s => String(s.username || '').trim().toLowerCase() === username.toLowerCase() && String(s.password || '').trim() === password);
         if (student) {
@@ -1537,28 +1561,155 @@ ${commonRules}`;
       stopMotionGraphicPlayer(); clearAllExamTimers(); closeVideoLightbox();
       ui.isAdminPreview = false; ui.previewGrade = null; ui.adminVaultKey = null; ui.adminUnlockToken = null;
       ui.fbAuthIdToken = null; ui.fbAuthRefreshToken = null; ui.fbAuthExpiresAt = 0; ui.fbAdminUid = null;
-      ui.studentAuthToken = null; window.__previewGrades = []; window.__lastGeneratedIds = [];
+      ui.studentAuthToken = null; ui.activeAdminPerms = null; ui.activeAdminName = '';
+      window.__previewGrades = []; window.__lastGeneratedIds = [];
       removePreviewStudent(); ui.role = null; ui.currentStudentId = null; ui.activeLessonId = null;
       ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null;
       if (isV4PrivacyActive()) { state.units = []; state.lessons = []; state.students = []; state.grades = []; scrubLocalStorageForLoggedOutV4(); }
       saveSession(); renderApp();
     }
 
+    // Admin Credentials & Sub-Admins Manager Modal
+    function openAdminAccountsModal() {
+      const adm = state.admin || { username: 'admin' };
+      const subs = Array.isArray(state.admins) ? state.admins : [];
+      openModal(t('👑 إدارة حسابي والأدمن المساعدين وصلاحياتهم', '👑 Admin Account & Permissions'), `
+        <div class="space-y-5 text-xs">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3">
+            <h4 class="font-black text-sm text-slate-900 dark:text-white">🔑 ${t('تغيير اسم المستخدم وكلمة المرور الخاصة بي', 'Change My Username & Password')}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-[11px] font-black mb-1">${t('اسم المستخدم الجديد', 'New Username')}</label><input id="adm-new-user" dir="ltr" value="${escapeHtml(adm.username || 'admin')}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" /></div>
+              <div><label class="block text-[11px] font-black mb-1">${t('كلمة المرور الجديدة', 'New Password')}</label><input id="adm-new-pass" type="password" dir="ltr" placeholder="••••••" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" /></div>
+            </div>
+            <p class="text-[10px] font-bold text-amber-700 dark:text-amber-300">${t('ملاحظة: هذا يغيّر بيانات الدخول المحلية. أما حساب Firebase Auth فيُغيَّر من لوحة Firebase Console ← Authentication.', 'Note: Updates local fallback credentials. Firebase Auth password is managed in Firebase Console.')}</p>
+            <button type="button" onclick="saveSuperAdminCredentials()" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white font-black">${t('حفظ بياناتي الجديدة ✓', 'Save My Credentials ✓')}</button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
+            <h4 class="font-black text-sm text-indigo-900 dark:text-indigo-200">➕ ${t('إضافة أدمن / مساعد جديد وتحديد صلاحياته', 'Add Sub-Admin & Permissions')}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input id="sub-adm-name" placeholder="${t('الاسم (مثلاً: أ. أحمد)', 'Name')}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" />
+              <input id="sub-adm-user" dir="ltr" placeholder="username" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono font-bold" />
+              <input id="sub-adm-pass" dir="ltr" placeholder="password" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono font-bold" />
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-students" type="checkbox" checked class="accent-indigo-600" /><span>👥 ${t('الحسابات والواتساب', 'Students')}</span></label>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-curriculum" type="checkbox" checked class="accent-indigo-600" /><span>📚 ${t('مصنع المنهج', 'Curriculum')}</span></label>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-grades" type="checkbox" checked class="accent-indigo-600" /><span>📊 ${t('الدرجات والشهادات', 'Grades')}</span></label>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-branding" type="checkbox" class="accent-indigo-600" /><span>🎨 ${t('الهوية والإعدادات', 'Branding')}</span></label>
+            </div>
+            <button type="button" onclick="addNewSubAdmin()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black">${t('إضافة المساعد الآن +', 'Add Sub-Admin +')}</button>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="font-black text-xs text-slate-500">${t(`قائمة المساعدين الحاليين (${subs.length})`, `Current Sub-Admins (${subs.length})`)}</h4>
+            ${subs.length ? subs.map(s => {
+              const p = s.permissions || {};
+              const tags = [
+                p.students ? '👥' : '', p.curriculum ? '📚' : '', p.grades ? '📊' : '', p.branding ? '🎨' : ''
+              ].filter(Boolean).join(' ');
+              return `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border flex items-center justify-between gap-2">
+                <div><p class="font-black">${escapeHtml(s.name)} <span class="font-mono text-[10px] text-slate-500">(${escapeHtml(s.username)})</span></p><p class="text-[10px] text-slate-500">${t('الصلاحيات:', 'Perms:')} ${tags || '—'}</p></div>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="toggleSubAdminDisabled('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg ${s.disabled ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'} text-[10px] font-black">${s.disabled ? '♻️' : '⛔'}</button>
+                  <button type="button" onclick="deleteSubAdmin('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
+                </div>
+              </div>`;
+            }).join('') : `<p class="text-slate-400 text-center py-3 font-bold">${t('لا يوجد أدمن مساعدين بعد.', 'No sub-admins yet.')}</p>`}
+          </div>
+        </div>`, 'max-w-3xl');
+    }
+
+    async function saveSuperAdminCredentials() {
+      const u = (document.getElementById('adm-new-user')?.value || '').trim();
+      const p = (document.getElementById('adm-new-pass')?.value || '').trim();
+      if (!u) return showToast(tPlain('أدخل اسم مستخدم صالح.', 'Enter a valid username.'), 'error');
+      if (!state.admin) state.admin = {};
+      state.admin.username = u;
+      if (p) state.admin.passwordHash = await sha256Hex(p);
+      await saveState('admin');
+      showToast(tPlain('تم تحديث اسم المستخدم وكلمة المرور بنجاح ✓', 'Admin credentials updated ✓'));
+      openAdminAccountsModal();
+    }
+
+    async function addNewSubAdmin() {
+      const name = (document.getElementById('sub-adm-name')?.value || '').trim();
+      const username = (document.getElementById('sub-adm-user')?.value || '').trim();
+      const password = (document.getElementById('sub-adm-pass')?.value || '').trim();
+      if (!name || !username || !password) return showToast(tPlain('أكمل الاسم واسم المستخدم وكلمة المرور.', 'Fill name, username, and password.'), 'error');
+      const permissions = {
+        students: !!document.getElementById('perm-students')?.checked,
+        curriculum: !!document.getElementById('perm-curriculum')?.checked,
+        grades: !!document.getElementById('perm-grades')?.checked,
+        branding: !!document.getElementById('perm-branding')?.checked
+      };
+      if (!Array.isArray(state.admins)) state.admins = [];
+      state.admins.push({ id: uid('adm'), name, username, passwordHash: await sha256Hex(password), permissions, disabled: false, createdAt: Date.now() });
+      await saveState('admins');
+      showToast(tPlain(`تمت إضافة المساعد «${name}» بنجاح ✓`, `Sub-admin added ✓`));
+      openAdminAccountsModal();
+    }
+
+    async function toggleSubAdminDisabled(id) {
+      const a = (state.admins || []).find(x => x.id === id);
+      if (!a) return;
+      a.disabled = !a.disabled; await saveState('admins'); openAdminAccountsModal();
+    }
+
+    async function deleteSubAdmin(id) {
+      state.admins = (state.admins || []).filter(x => x.id !== id);
+      await saveState('admins'); openAdminAccountsModal();
+    }
+
+    // Standalone Admin Code Lab Sandbox Modal
+    function openAdminCodeLabModal(mode = 'web') {
+      const isPy = mode === 'python';
+      const defaultWeb = `<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head><style>body{font-family:Arial;text-align:center;background:#ecfdf5;padding:30px}h1{color:#059669}button{background:#059669;color:#fff;border:none;padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:bold}</style></head>\n<body><h1>معمل الأكواد التجريبي 💻</h1><p>جرّب أي كود HTML / CSS / JS هنا قبل إضافته للدروس.</p><button onclick="alert('شغال تمام! 🚀')">اضغط للتجربة</button></body></html>`;
+      const defaultPy = `# معمل Python 3 التجريبي\nname = "Mr Eslam Academy"\nprint("أهلاً بك في", name)\nfor i in range(1, 4):\n    print("خطوة رقم:", i)`;
+      openModal(t('💻 معمل الأكواد التجريبي (HTML/CSS/JS & Python 3)', '💻 Interactive Code Lab Sandbox'), `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-1.5">
+              <button type="button" onclick="openAdminCodeLabModal('web')" class="px-3 py-1.5 rounded-xl text-xs font-black ${!isPy ? 'bg-mint-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">HTML / CSS / JS</button>
+              <button type="button" onclick="openAdminCodeLabModal('python')" class="px-3 py-1.5 rounded-xl text-xs font-black ${isPy ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">Python 3</button>
+            </div>
+            <button type="button" onclick="${isPy ? 'runAdminLabPython()' : 'runAdminLabWeb()'}" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">▶ ${t('تشغيل الكود', 'Run Code')}</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <textarea id="admin-lab-editor" dir="ltr" rows="15" class="w-full p-3 rounded-2xl bg-slate-950 text-emerald-300 font-mono text-xs">${escapeHtml(isPy ? defaultPy : defaultWeb)}</textarea>
+            ${isPy
+              ? `<pre id="admin-lab-py-out" dir="ltr" class="p-3 rounded-2xl bg-slate-900 text-amber-300 font-mono text-xs whitespace-pre-wrap min-h-[280px] overflow-auto">Output...</pre>`
+              : `<iframe id="admin-lab-web-prev" sandbox="allow-scripts allow-modals" class="w-full min-h-[300px] rounded-2xl bg-white border border-slate-200"></iframe>`}
+          </div>
+        </div>`, 'max-w-5xl');
+      if (!isPy) setTimeout(runAdminLabWeb, 60);
+    }
+    function runAdminLabWeb() { const ta = document.getElementById('admin-lab-editor'), fr = document.getElementById('admin-lab-web-prev'); if (ta && fr) fr.srcdoc = ta.value || ''; }
+    async function runAdminLabPython() {
+      const ta = document.getElementById('admin-lab-editor'), out = document.getElementById('admin-lab-py-out');
+      if (!ta || !out) return;
+      out.textContent = tPlain('⏳ جاري تشغيل Python...', '⏳ Running Python...');
+      try {
+        const py = await ensurePyodideReady(); let buf = '';
+        py.setStdout({ batched: (l) => { buf += l + '\n'; } }); py.setStderr({ batched: (l) => { buf += '[Error] ' + l + '\n'; } });
+        py.globals.set('__ict_js_prompt', (txt) => String(window.prompt(String(txt || 'Input:')) ?? ''));
+        await py.runPythonAsync('import builtins\nbuiltins.input = lambda p="": __ict_js_prompt(str(p))\n');
+        await py.runPythonAsync(ta.value);
+        out.textContent = buf.trim() || '✅ Done';
+      } catch (err) { out.textContent = '❌ ' + (err && err.message || String(err)); }
+    }
+
     // =========================================================================
-    // 7. CERTIFICATE DESIGNER & SIGNATURE EDITOR (STAGE 3)
+    // 7. CERTIFICATE DESIGNER & SIGNATURE EDITOR
     // =========================================================================
     function openCertDesignerModal() {
       const b = state.branding || DEFAULT_STATE.branding;
       window.__activeCertData = {
         studentName: tPlain('أحمد محمد علي', 'Ahmed Mohamed Ali'),
-        gradeId: 'm1',
-        lessonId: 'demo',
-        lessonTitle: tPlain('الامتحان المعتمد الأول', 'First Certified Exam'),
-        score: 19, total: 20, percent: 95,
-        date: new Date().toLocaleDateString('ar-EG'),
-        lang: ui.lang === 'en' ? 'en' : 'ar'
+        gradeId: 'm1', lessonId: 'demo', lessonTitle: tPlain('الامتحان المعتمد الأول', 'First Certified Exam'),
+        score: 19, total: 20, percent: 95, date: new Date().toLocaleDateString('ar-EG'), lang: ui.lang === 'en' ? 'en' : 'ar'
       };
-      const html = `
+      openModal(t('🎓 تصميم الشهادة الرقمية وتوقيع المعلم', '🎓 Digital Certificate Designer'), `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div class="lg:col-span-5 space-y-3 text-xs">
             <div><label class="block text-[11px] font-black mb-1">${t('عنوان الشهادة (عربي)', 'Title (Arabic)')}</label><input id="cd-title-ar" value="${escapeHtml(b.certTitleAr || 'شهادة تفوّق وتميّز')}" oninput="previewCertDesignChange()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" /></div>
@@ -1587,9 +1738,7 @@ ${commonRules}`;
             <img id="cert-preview-img" alt="Certificate Preview" class="w-full h-auto block" />
             <canvas id="cert-render-canvas" width="1600" height="1130" class="hidden"></canvas>
           </div>
-        </div>
-      `;
-      openModal(t('🎓 تصميم الشهادة الرقمية وتوقيع المعلم', '🎓 Digital Certificate Designer'), html, 'max-w-5xl');
+        </div>`, 'max-w-5xl');
       setTimeout(() => renderActiveCertificateCanvas(), 60);
     }
 
@@ -1677,9 +1826,7 @@ ${commonRules}`;
       ctx.save(); ctx.direction = 'ltr'; ctx.fillStyle = '#047857'; ctx.font = `800 32px ${ff}`; ctx.fillText(`${data.score} / ${data.total}  (${data.percent}%)`, W / 2, 776); ctx.restore();
       ctx.beginPath(); ctx.arc(W / 2, 912, 62, 0, Math.PI * 2); ctx.fillStyle = accentCol; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 36px ${ff}`; ctx.fillText(`${data.percent}%`, W / 2, 904); ctx.font = `800 18px ${ff}`; ctx.fillText(isAr ? 'امتياز ★' : 'EXCELLENT', W / 2, 938);
 
-      if (loadedSig) {
-        ctx.drawImage(loadedSig, W - 430, 820, 200, 75);
-      }
+      if (loadedSig) ctx.drawImage(loadedSig, W - 430, 820, 200, 75);
       ctx.fillStyle = borderCol; ctx.font = `900 30px ${ff}`; ctx.fillText(b.teacherName || 'Mr. Eslam Magdy', W - 330, 918);
       ctx.fillStyle = '#64748b'; ctx.font = `700 22px ${ff}`; ctx.fillText(isAr ? 'توقيع المعلم' : 'Instructor', W - 330, 958);
       ctx.fillStyle = '#0f172a'; ctx.font = `800 26px ${ff}`; ctx.fillText(data.date, 330, 918);
@@ -1828,12 +1975,6 @@ ${commonRules}`;
       else ui.collapsedUnitIds.push(unitId);
       renderStudentUnitsOnly();
     }
-    function buildAskTeacherHref(st, lessonTitle = '') {
-      if (isPlaceholderPhone(state.branding && state.branding.whatsappPhone)) return '';
-      const phone = normalizePhone(state.branding.whatsappPhone);
-      const msg = lessonTitle ? `السلام عليكم يا مستر، أنا ${st.name} (${getGradeDisplayName(st.grade)}). عندي سؤال في درس: «${lessonTitle}».` : `السلام عليكم يا مستر، أنا ${st.name}.`;
-      return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-    }
     function renderStudentUnitsOnly() {
       const box = document.getElementById('student-units-container');
       const st = state.students.find(s => s.id === ui.currentStudentId);
@@ -1965,12 +2106,6 @@ ${commonRules}`;
       showToast(synced ? tPlain(`تم تصحيح الامتحان وحفظ درجتك! ${percent}%`, `Graded & saved! ${percent}%`) : tPlain(`تم التصحيح (${percent}%) لكن فشل الرفع للسحابة`, `Upload failed`), synced ? 'success' : 'error');
     }
 
-    async function retryPushGrade(gradeId) {
-      const g = (state.grades || []).find(x => x && x.id === gradeId);
-      if (!g) return;
-      const ok = await pushSingleGradeToCloud(g);
-      if (ui.examResult && ui.examResult.gradeId === gradeId) { ui.examResult.syncStatus = ok ? 'ok' : 'failed'; renderApp(); }
-    }
     function retryExam() { if (ui.activeLessonId) { setExamTimerEnd(getExamTimerKey(ui.activeLessonId), null); clearExamAnswersDraft(ui.activeLessonId); } stopExamTimer(true); ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null; renderApp(); }
 
     function loadAllLabDrafts() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_LAB_DRAFTS) || '{}') || {}; } catch { return {}; } }
@@ -2059,10 +2194,22 @@ ${commonRules}`;
     function openCertByKey(key) { if (window.__certLookup[key]) openCertificateModal(window.__certLookup[key]); }
 
     // =========================================================================
-    // 9. ADMIN TOOLS: WHATSAPP, STUDENTS, CURRICULUM, GRADES, BRANDING
+    // 9. WHATSAPP API & BACKGROUND BULK DISPATCHER (GREENAPI + WEBHOOK)
     // =========================================================================
-    function getWaPrefs() { try { return { mode: 'web', apiEnabled: false, apiProvider: 'greenapi', instanceId: '', apiToken: '', webhookUrl: '', ...(JSON.parse(localStorage.getItem(STORAGE_KEY_WA_PREFS) || '{}')) }; } catch { return { mode: 'web', apiEnabled: false }; } }
-    function saveWaPrefs(patch) { const next = { ...getWaPrefs(), ...patch }; try { localStorage.setItem(STORAGE_KEY_WA_PREFS, JSON.stringify(next)); } catch {} return next; }
+    function getWaPrefs() {
+      try {
+        return {
+          mode: 'web', apiEnabled: false, apiProvider: 'greenapi',
+          instanceId: '', apiToken: '', webhookUrl: '',
+          ...(JSON.parse(localStorage.getItem(STORAGE_KEY_WA_PREFS) || '{}'))
+        };
+      } catch { return { mode: 'web', apiEnabled: false, apiProvider: 'greenapi', instanceId: '', apiToken: '', webhookUrl: '' }; }
+    }
+    function saveWaPrefs(patch) {
+      const next = { ...getWaPrefs(), ...patch };
+      try { localStorage.setItem(STORAGE_KEY_WA_PREFS, JSON.stringify(next)); } catch {}
+      return next;
+    }
     function launchWhatsApp(phoneRaw, msg) {
       const phone = normalizePhone(phoneRaw);
       if (!phone) return showToast(tPlain('رقم الهاتف غير صالح!', 'Invalid phone!'), 'error');
@@ -2075,15 +2222,112 @@ ${commonRules}`;
       const siteUrl = window.location.href.split('#')[0];
       return `🎉 أهلاً بك يا *${st.name}* في منصة *${state.branding.academyName || 'ICT Academy'}*\n🔗 ${siteUrl}\n👤 ${st.username}\n🔑 ${st.password}\n🎓 ${getGradeDisplayName(st.grade)}`;
     }
+
+    async function sendWhatsAppMessageViaApi(phoneRaw, message) {
+      const prefs = getWaPrefs();
+      const phone = normalizePhone(phoneRaw);
+      if (!phone) throw new Error('رقم هاتف غير صالح');
+      if (prefs.apiProvider === 'webhook') {
+        if (!prefs.webhookUrl) throw new Error('أدخل رابط Webhook URL أولاً');
+        const res = await fetch(prefs.webhookUrl, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, chatId: `${phone}@c.us`, message })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return true;
+      }
+      // GreenAPI default
+      if (!prefs.instanceId || !prefs.apiToken) throw new Error('أدخل Instance ID و API Token أولاً');
+      const endpoint = `https://api.green-api.com/waInstance${encodeURIComponent(prefs.instanceId.trim())}/sendMessage/${encodeURIComponent(prefs.apiToken.trim())}`;
+      const res = await fetch(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatId: `${phone}@c.us`, message })
+      });
+      if (!res.ok) throw new Error(`GreenAPI HTTP ${res.status}`);
+      return true;
+    }
+
+    function saveWaApiSettingsFromModal() {
+      const apiProvider = document.getElementById('wa-api-provider')?.value || 'greenapi';
+      const instanceId = (document.getElementById('wa-api-instance')?.value || '').trim();
+      const apiToken = (document.getElementById('wa-api-token')?.value || '').trim();
+      const webhookUrl = (document.getElementById('wa-api-webhook')?.value || '').trim();
+      const apiEnabled = !!document.getElementById('wa-api-enabled')?.checked;
+      saveWaPrefs({ apiProvider, instanceId, apiToken, webhookUrl, apiEnabled });
+      showToast(tPlain('تم حفظ إعدادات WhatsApp API بنجاح ✓', 'WhatsApp API settings saved ✓'));
+    }
+
+    async function sendAllQueueInBackground() {
+      saveWaApiSettingsFromModal();
+      const list = window.__waQueue || [];
+      if (!list.length) return;
+      const btn = document.getElementById('wa-bulk-bg-btn');
+      const prog = document.getElementById('wa-bulk-progress');
+      if (btn) btn.disabled = true;
+      let okCount = 0, failCount = 0;
+      for (let i = 0; i < list.length; i++) {
+        const st = list[i];
+        const statusEl = document.getElementById(`wa-st-${i}`);
+        if (prog) prog.textContent = tPlain(`⏳ جاري الإرسال (${i + 1} / ${list.length})...`, `⏳ Sending (${i + 1}/${list.length})...`);
+        if (!st.phone) { failCount++; if (statusEl) statusEl.innerHTML = `<span class="text-amber-600 text-[10px] font-black">${t('بدون رقم', 'No phone')}</span>`; continue; }
+        try {
+          await sendWhatsAppMessageViaApi(st.phone, buildStudentCredentialsMsg(st));
+          okCount++; if (statusEl) statusEl.innerHTML = `<span class="text-emerald-600 text-[10px] font-black">✅ ${t('تم الإرسال', 'Sent')}</span>`;
+        } catch (err) {
+          failCount++; if (statusEl) statusEl.innerHTML = `<span class="text-rose-600 text-[10px] font-black">❌ ${escapeHtml(err.message || 'فشل')}</span>`;
+        }
+        await new Promise(r => setTimeout(r, 900));
+      }
+      if (btn) btn.disabled = false;
+      if (prog) prog.textContent = tPlain(`✅ اكتمل: ${okCount} نجح | ❌ ${failCount} فشل`, `✅ Done: ${okCount} sent | ${failCount} failed`);
+      showToast(tPlain(`تم الإرسال في الخلفية: ${okCount} نجح و ${failCount} فشل.`, `Sent: ${okCount}, Failed: ${failCount}`), failCount === 0 ? 'success' : 'info');
+    }
+
     function openWhatsAppDispatchModal(studentIds) {
       const list = (studentIds || []).map(id => state.students.find(s => s.id === id)).filter(Boolean);
       if (!list.length) return showToast(tPlain('حدد طالباً واحداً على الأقل.', 'Select a student.'), 'error');
       window.__waQueue = list;
-      openModal(t('📲 إرسال بيانات الدخول عبر واتساب', '📲 WhatsApp Dispatch'), `<div class="space-y-2 max-h-[55vh] overflow-y-auto">${list.map((st, idx) => `
-        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-          <div><p class="text-xs font-black">${escapeHtml(st.name)}</p><p class="text-[10px] font-mono text-slate-500" dir="ltr">${escapeHtml(st.username)} / ${escapeHtml(st.password)}</p></div>
-          <div class="flex gap-1.5"><button type="button" onclick="copyTextSafe(buildStudentCredentialsMsg(window.__waQueue[${idx}]))" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-[10px] font-black">📋</button><button type="button" onclick="launchWhatsApp(window.__waQueue[${idx}].phone, buildStudentCredentialsMsg(window.__waQueue[${idx}]))" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[10px] font-black">📲</button></div>
-        </div>`).join('')}</div>`, 'max-w-2xl');
+      const prefs = getWaPrefs();
+      openModal(t('📲 إرسال بيانات الدخول عبر واتساب (يدوي + API في الخلفية)', '📲 WhatsApp Dispatch & Background API'), `
+        <div class="space-y-4">
+          <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 font-black text-emerald-900 dark:text-emerald-200 cursor-pointer">
+                <input id="wa-api-enabled" type="checkbox" ${prefs.apiEnabled ? 'checked' : ''} class="accent-emerald-600" />
+                <span>⚡ ${t('تفعيل الإرسال التلقائي في الخلفية عبر WhatsApp API', 'Enable Background WhatsApp API')}</span>
+              </label>
+              <select id="wa-api-provider" class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border font-bold text-[11px]">
+                <option value="greenapi" ${prefs.apiProvider !== 'webhook' ? 'selected' : ''}>GreenAPI</option>
+                <option value="webhook" ${prefs.apiProvider === 'webhook' ? 'selected' : ''}>Webhook URL</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="wa-api-instance" dir="ltr" value="${escapeHtml(prefs.instanceId || '')}" placeholder="GreenAPI Instance ID" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
+              <input id="wa-api-token" dir="ltr" type="password" value="${escapeHtml(prefs.apiToken || '')}" placeholder="GreenAPI API Token" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
+            </div>
+            <input id="wa-api-webhook" dir="ltr" value="${escapeHtml(prefs.webhookUrl || '')}" placeholder="https://your-webhook-url (لخيار Webhook فقط)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex gap-2">
+                <button type="button" onclick="saveWaApiSettingsFromModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-[11px] font-black">${t('حفظ الإعدادات', 'Save API')}</button>
+                <button id="wa-bulk-bg-btn" type="button" onclick="sendAllQueueInBackground()" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm">🚀 ${t(`إرسال الكل في الخلفية (${list.length})`, `Send All in Background (${list.length})`)}</button>
+              </div>
+              <span id="wa-bulk-progress" class="text-[11px] font-black text-emerald-800 dark:text-emerald-300"></span>
+            </div>
+          </div>
+
+          <div class="space-y-2 max-h-[45vh] overflow-y-auto">${list.map((st, idx) => `
+            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-black truncate">${escapeHtml(st.name)}</p>
+                <p class="text-[10px] font-mono text-slate-500" dir="ltr">${escapeHtml(st.phone || '—')} | ${escapeHtml(st.username)} / ${escapeHtml(st.password)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="wa-st-${idx}"></span>
+                <button type="button" onclick="copyTextSafe(buildStudentCredentialsMsg(window.__waQueue[${idx}]))" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-[10px] font-black">📋</button>
+                <button type="button" onclick="launchWhatsApp(window.__waQueue[${idx}].phone, buildStudentCredentialsMsg(window.__waQueue[${idx}]))" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[10px] font-black">📲</button>
+              </div>
+            </div>`).join('')}</div>
+        </div>`, 'max-w-3xl');
     }
 
     function generateUniqueUsername(existingSet) {
@@ -2265,7 +2509,6 @@ ${commonRules}`;
       } catch { showToast(tPlain('تعذّر رفع الصورة.', 'Upload failed.'), 'error'); }
       input.value = '';
     }
-    function clearBrandingImage(field) { state.branding[field] = ''; renderApp(); }
     async function saveBrandingSettings() {
       state.branding.academyName = (document.getElementById('br-academy')?.value || 'ICT Academy').trim();
       state.branding.teacherName = (document.getElementById('br-teacher')?.value || 'Mr. Eslam Magdy').trim();
@@ -2414,6 +2657,14 @@ ${commonRules}`;
 
     function renderAdminDashboard() {
       const b = state.branding || DEFAULT_STATE.branding;
+      if (!hasAdminPerm(ui.adminTab)) ui.adminTab = getFirstAllowedAdminTab();
+      const tabs = [
+        ['students', t('👥 الحسابات والواتساب', '👥 Students')],
+        ['curriculum', t('📚 مصنع المنهج والبرومبت', '📚 Curriculum & Prompts')],
+        ['grades', t('📊 سجل الدرجات والشهادة', '📊 Grades & Certs')],
+        ['branding', t('🎨 الهوية والإعدادات', '🎨 Branding & Settings')]
+      ].filter(([id]) => hasAdminPerm(id));
+
       let bodyHtml = '';
       if (ui.adminTab === 'students') {
         const allSt = getCleanStudentsForPersistence();
@@ -2443,7 +2694,7 @@ ${commonRules}`;
               <div class="flex gap-2">
                 <input type="text" value="${escapeHtml(ui.studentSearch)}" oninput="ui.studentSearch=this.value;renderStudentsTableBodyOnly()" placeholder="${t('بحث...', 'Search...')}" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs" />
                 <button type="button" onclick="exportStudentsToExcel()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-black">Excel</button>
-                <button type="button" onclick="openWhatsAppDispatchModal(ui.selectedStudentIds)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">📲</button>
+                <button type="button" onclick="openWhatsAppDispatchModal(ui.selectedStudentIds)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">📲 ${t('واتساب API / إرسال الكل', 'WhatsApp API')}</button>
               </div>
             </div>
             <div class="overflow-x-auto"><table class="w-full text-xs text-start"><thead class="bg-slate-50 dark:bg-slate-800"><tr><th class="p-2.5 w-8"><input type="checkbox" onchange="toggleAllStudentsSelect(this.checked)" /></th><th class="p-2.5">${t('الطالب', 'Student')}</th><th class="p-2.5">${t('رقم', 'Phone')}</th><th class="p-2.5">${t('الدخول', 'Auth')}</th><th class="p-2.5">${t('الحالة', 'Status')}</th><th class="p-2.5">${t('إجراء', 'Actions')}</th></tr></thead><tbody id="admin-students-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
@@ -2462,6 +2713,7 @@ ${commonRules}`;
               <button type="button" onclick="copySelectedPreparationPrompt()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm">📋 ${t('نسخ برومبت تحضير', 'Copy Prompt')}</button>
             </div>
             <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openAdminCodeLabModal('web')" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-black">💻 ${t('معمل الأكواد', 'Code Lab')}</button>
               <button type="button" onclick="openBulkCurriculumImportModal()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">📦 ${t('استيراد JSON', 'Import JSON')}</button>
               <button type="button" onclick="openUnitModal()" class="px-4 py-2 rounded-xl bg-mint-600 text-white text-xs font-black">+ ${t('إضافة وحدة', 'Add Unit')}</button>
             </div>
@@ -2482,7 +2734,7 @@ ${commonRules}`;
         </div>`;
       } else {
         bodyHtml = `<div class="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
-          <h3 class="text-base font-black">${t('🎨 الهوية والواجهة', '🎨 Branding')}</h3>
+          <h3 class="text-base font-black">${t('🎨 الهوية والإعدادات والأدمن', '🎨 Branding, Settings & Admins')}</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div><label class="block text-xs font-black mb-1">${t('اسم الأكاديمية', 'Academy Name')}</label><input id="br-academy" value="${escapeHtml(b.academyName)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
             <div><label class="block text-xs font-black mb-1">${t('اسم المعلم', 'Teacher Name')}</label><input id="br-teacher" value="${escapeHtml(b.teacherName)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
@@ -2491,6 +2743,7 @@ ${commonRules}`;
           <div class="flex flex-wrap gap-3">
             <label class="px-4 py-2 rounded-xl bg-mint-600 text-white text-xs font-black cursor-pointer">🖼️ ${t('رفع صورتي', 'Upload Photo')}<input type="file" accept="image/*" class="hidden" onchange="handleBrandingImageUpload(this,'teacherPhoto')" /></label>
             <label class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-black cursor-pointer">⭐ ${t('رفع الشعار', 'Upload Logo')}<input type="file" accept="image/*" class="hidden" onchange="handleBrandingImageUpload(this,'logo')" /></label>
+            <button type="button" onclick="openAdminAccountsModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm">👑 ${t('حسابي والأدمن المساعدين', 'Admins & Permissions')}</button>
             <button type="button" onclick="openCertDesignerModal()" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-black">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
             <button type="button" onclick="openSecurityPrivacyModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border text-xs font-black">🛡️ ${t('إعدادات الأمان و Rules', 'Security & Rules')}</button>
             <button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border text-xs font-black">💾 JSON</button>
@@ -2500,9 +2753,10 @@ ${commonRules}`;
       }
       return `<header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div class="max-w-7xl mx-auto px-4 min-h-[64px] py-2 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">${renderLogoBadge('w-9 h-9')}<div><p class="text-xs sm:text-sm font-black">${escapeHtml(b.academyName)}</p><p class="text-[10px] font-bold text-mint-700">${t('لوحة تحكم المعلم', 'Admin Dashboard')}</p></div></div>
+          <div class="flex items-center gap-2.5">${renderLogoBadge('w-9 h-9')}<div><p class="text-xs sm:text-sm font-black">${escapeHtml(b.academyName)}</p><p class="text-[10px] font-bold text-mint-700">${escapeHtml(ui.activeAdminName || t('لوحة تحكم المعلم', 'Admin Dashboard'))}</p></div></div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="cloud-sync-badge" class="hidden md:inline-flex px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-black">☁️</span>
+            <button type="button" onclick="openAdminCodeLabModal('web')" title="${t('معمل الأكواد التجريبي', 'Code Lab')}" class="px-2.5 py-2 rounded-xl bg-slate-800 text-white text-[11px] font-black">💻</button>
             <button type="button" onclick="openPreviewAsStudentModal()" class="px-2.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-black">👁️</button>
             <button type="button" onclick="handleAdminRefreshCloud()" class="px-2.5 py-2 rounded-xl bg-sky-50 text-sky-700 text-[11px] font-black">🔄</button>
             <button type="button" onclick="pushStateToCloud(false)" class="px-2.5 py-2 rounded-xl bg-mint-50 text-mint-700 text-[11px] font-black">☁️</button>
@@ -2514,7 +2768,7 @@ ${commonRules}`;
       </header>
       <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
         <div class="flex flex-wrap gap-2">
-          ${[['students', t('👥 الحسابات والواتساب', '👥 Students')], ['curriculum', t('📚 مصنع المنهج والبرومبت', '📚 Curriculum & Prompts')], ['grades', t('📊 سجل الدرجات والشهادة', '📊 Grades & Certs')], ['branding', t('🎨 الهوية والواجهة', '🎨 Branding')]].map(([id, lbl]) => `<button type="button" onclick="ui.adminTab='${id}';saveSession();renderApp()" class="px-4 py-2.5 rounded-2xl text-xs font-black border ${ui.adminTab === id ? 'bg-mint-600 text-white border-mint-600' : 'bg-white dark:bg-slate-900'}">${lbl}</button>`).join('')}
+          ${tabs.map(([id, lbl]) => `<button type="button" onclick="ui.adminTab='${id}';saveSession();renderApp()" class="px-4 py-2.5 rounded-2xl text-xs font-black border ${ui.adminTab === id ? 'bg-mint-600 text-white border-mint-600' : 'bg-white dark:bg-slate-900'}">${lbl}</button>`).join('')}
         </div>${bodyHtml}</main>`;
     }
 
