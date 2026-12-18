@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -56,7 +56,6 @@
     const STORAGE_KEY_SESSION = 'ict_academy_session_v1';
     const STORAGE_KEY_UI_PREFS = 'ict_academy_ui_prefs_v1';
     const STORAGE_KEY_LAB_DRAFTS = 'ict_academy_lab_drafts_v1';
-    const STORAGE_KEY_WA_PREFS = 'ict_academy_wa_prefs_v1';
     const SESSION_KEY_TIMERS = 'ict_academy_exam_timers_v1';
     const SESSION_KEY_ANSWERS = 'ict_academy_exam_answers_v1';
 
@@ -112,7 +111,7 @@
         },
         adminAuth: {
           username: 'admin',
-          password: '' // empty means default 'admin123'
+          password: ''
         },
         admins: [],
         students: [],
@@ -182,7 +181,7 @@
     }
 
     let state = createDefaultState();
-    let __cloudSyncStatus = 'syncing'; // 'syncing' | 'synced' | 'local'
+    let __cloudSyncStatus = 'syncing';
     let __pyodideInstance = null;
     let __pyodidePromise = null;
     let __examTimerInterval = null;
@@ -192,11 +191,11 @@
     let __saveQueueTimer = null;
 
     const ui = {
-      role: null, // null | 'admin' | 'subadmin' | 'student'
+      role: null,
       adminUser: null,
       studentId: null,
       previewGrade: null,
-      lang: 'ar', // 'ar' | 'en' | 'both'
+      lang: 'ar',
       dark: false,
       adminTab: 'students',
       studentSearch: '',
@@ -205,12 +204,12 @@
       selectedStudentIds: [],
       waSearch: '',
       waGradeFilter: 'all',
-      waMsgMode: 'login', // 'login' | 'parent' | 'custom'
+      waMsgMode: 'login',
       waCustomText: 'السلام عليكم يا {name} 🌟\nتذكير هام من منصة Mr Eslam Academy بخصوص حصة اليوم.',
-      waAppMode: 'business', // 'business' | 'regular' | 'web'
+      waAppMode: 'business',
       curriculumGrade: 'm1',
       selectedPromptType: 'book',
-      qbankSubTab: 'standalone', // 'standalone' | 'exams' | 'lessons'
+      qbankSubTab: 'standalone',
       qbankGrade: 'all',
       qbankCategory: 'all',
       qbankType: 'all',
@@ -259,6 +258,10 @@
       if (ui.lang === 'en') return e || a;
       if (ui.lang === 'both') return (a && e && a !== e) ? `${a} / ${e}` : (a || e);
       return a || e;
+    }
+
+    function tAttr(ar, en) {
+      return escapeHtml(tPlain(ar, en));
     }
 
     function getGradeDisplayName(gradeId) {
@@ -527,7 +530,6 @@
           state = mergeWithDefaultState(cloudData);
           try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state)); } catch {}
         } else {
-          // Initialize cloud with current state if empty
           await saveState(true);
         }
         __cloudSyncStatus = 'synced';
@@ -588,7 +590,6 @@
       const passIn = (document.getElementById('login-pass')?.value || '').trim();
       if (!userIn || !passIn) return showToast(tPlain('أدخل اسم المستخدم وكلمة المرور', 'Enter username and password'), 'warning');
 
-      // Pull fresh state silently before verifying credentials so password changes sync across devices
       await pullStateFromCloud(true);
 
       const superUser = (state.adminAuth && state.adminAuth.username) || 'admin';
@@ -793,7 +794,7 @@
       const bPy = document.getElementById('slab-btn-py');
       const bWeb = document.getElementById('slab-btn-web');
       if (bPy) bPy.className = mode === 'py' ? 'px-4 py-2 rounded-xl bg-emerald-600 text-white' : 'px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800';
-      if (bWeb) bWeb.className = mode === 'web' ? 'px-4 py-2 rounded-xl bg-sky-600 text-white' : 'px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800';
+      if (bWeb) bWeb.className = mode === 'web' ? 'px-4 py-2 rounded-xl bg-emerald-600 text-white' : 'px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800';
     }
 
     // =========================================================================
@@ -1025,7 +1026,6 @@
         return;
       }
 
-      // Desktop: Reuse the SAME open WhatsApp Web tab
       const webUrl = `https://web.whatsapp.com/send?phone=${phone}&text=${encoded}`;
       try {
         if (__waWebWindowRef && !__waWebWindowRef.closed) {
@@ -1225,7 +1225,7 @@
           <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
         </div>
         <div class="p-4 space-y-3 text-xs">
-          <input id="es-name" value="${escapeHtml(st.name)}" placeholder="${tPlain('الاسم', 'Name')}" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+          <input id="es-name" value="${escapeHtml(st.name)}" placeholder="${tAttr('الاسم', 'Name')}" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           <select id="es-grade" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
             ${GRADES.map(g => `<option value="${g.id}" ${st.grade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
           </select>
@@ -1234,8 +1234,8 @@
             <input id="es-pass" dir="ltr" value="${escapeHtml(st.password)}" placeholder="Password" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <input id="es-phone" dir="ltr" value="${escapeHtml(st.phone || '')}" placeholder="${tPlain('رقم الطالب', 'Student Phone')}" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono" />
-            <input id="es-parent" dir="ltr" value="${escapeHtml(st.parentPhone || '')}" placeholder="${tPlain('رقم ولي الأمر', 'Parent Phone')}" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono" />
+            <input id="es-phone" dir="ltr" value="${escapeHtml(st.phone || '')}" placeholder="${tAttr('رقم الطالب', 'Student Phone')}" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono" />
+            <input id="es-parent" dir="ltr" value="${escapeHtml(st.parentPhone || '')}" placeholder="${tAttr('رقم ولي الأمر', 'Parent Phone')}" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono" />
           </div>
           <button type="button" onclick="saveEditedStudent('${escapeHtml(st.id)}')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ التعديلات', 'Save Changes')}</button>
         </div>
@@ -1573,7 +1573,7 @@
             <select id="sq-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               ${GRADES.map(g => `<option value="${g.id}" ${(existing?.grade || ui.curriculumGrade) === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
             </select>
-            <input id="sq-cat" value="${escapeHtml(existing?.category || 'مراجعة عامة')}" placeholder="${tPlain('تصنيف / موضوع', 'Category / Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="sq-cat" value="${escapeHtml(existing?.category || 'مراجعة عامة')}" placeholder="${tAttr('تصنيف / موضوع', 'Category / Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             <select id="sq-type" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               <option value="MCQ" ${(!existing || existing.type === 'MCQ') ? 'selected' : ''}>MCQ</option>
               <option value="ESSAY" ${(existing && existing.type === 'ESSAY') ? 'selected' : ''}>ESSAY</option>
@@ -1656,7 +1656,7 @@
             <select id="imp-sq-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
             </select>
-            <input id="imp-sq-cat" value="بنك مستورد" placeholder="${tPlain('تصنيف المجموعة', 'Category Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="imp-sq-cat" value="بنك مستورد" placeholder="${tAttr('تصنيف المجموعة', 'Category Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           </div>
           <textarea id="imp-sq-json" dir="ltr" rows="9" placeholder='{ "questions": [ { "type": "MCQ", "difficulty": "medium", "questionAr": "...", "options": ["أ","ب","ج","د"], "correctAnswer": "A" } ] }' class="code-editor w-full p-3 rounded-2xl bg-slate-900 text-emerald-300 text-xs"></textarea>
           <button type="button" onclick="processImportStandaloneQuestions()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ ${t('استيراد للبنك المنفصل + السحابة', 'Import to Standalone Bank')}</button>
@@ -1802,7 +1802,7 @@
             <div>
               <label class="font-black text-[11px]">${t('التصنيف من البنك المنفصل', 'Standalone Bank Category')}</label>
               <select id="gx-cat" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل تصنيفات البنك المنفصل', 'All Standalone Categories')}</option>
+                <option value="all">${tAttr('كل تصنيفات البنك المنفصل', 'All Standalone Categories')}</option>
                 ${cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
               </select>
             </div>
@@ -2091,7 +2091,7 @@
             <h4 class="font-black text-emerald-700 dark:text-emerald-400">🔐 ${t('تغيير بيانات الأدمن الأساسي (يتزامن على كل الأجهزة)', 'Super Admin Credentials (Synced Across Devices)')}</h4>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input id="sa-user" dir="ltr" value="${escapeHtml(state.adminAuth?.username || 'admin')}" placeholder="Username" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono font-bold" />
-              <input id="sa-pass" dir="ltr" type="text" value="${escapeHtml(state.adminAuth?.password || '')}" placeholder="${tPlain('كلمة المرور الجديدة (اتركها فارغة = admin123)', 'New password (empty = admin123)')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono font-bold" />
+              <input id="sa-pass" dir="ltr" type="text" value="${escapeHtml(state.adminAuth?.password || '')}" placeholder="${tAttr('كلمة المرور الجديدة (اتركها فارغة = admin123)', 'New password (empty = admin123)')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono font-bold" />
             </div>
             <button type="button" onclick="saveSuperAdminCreds()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black">💾 ${t('حفظ ومزامنة الباسورد', 'Save & Sync Password')}</button>
           </div>
@@ -2099,7 +2099,7 @@
           <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-2.5">
             <h4 class="font-black">➕ ${t('إضافة أدمن مساعد بصلاحيات مخصصة', 'Add Sub-Admin')}</h4>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input id="sub-name" placeholder="${tPlain('الاسم', 'Name')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+              <input id="sub-name" placeholder="${tAttr('الاسم', 'Name')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
               <input id="sub-user" dir="ltr" placeholder="Username" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono" />
               <input id="sub-pass" dir="ltr" placeholder="Password" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono" />
             </div>
@@ -2411,7 +2411,6 @@
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <!-- Mobile First: Login Box (order-1 on mobile, order-2 on desktop) -->
             <div class="order-1 lg:order-2 lg:col-span-5">
               <form onsubmit="handleLoginFormSubmit(event)" class="p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
                 <div class="text-center space-y-1">
@@ -2419,14 +2418,13 @@
                   <p class="text-xs font-bold text-slate-500">${t('أدخل اسم المستخدم وكلمة المرور الخاصة بك', 'Enter your username and password')}</p>
                 </div>
                 <div class="space-y-3">
-                  <input id="login-user" autocomplete="username" required placeholder="${tPlain('اسم المستخدم (Username)', 'Username')}" class="w-full px-4 py-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                  <input id="login-pass" type="password" autocomplete="current-password" required placeholder="${tPlain('كلمة المرور (Password)', 'Password')}" class="w-full px-4 py-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  <input id="login-user" autocomplete="username" required placeholder="${tAttr('اسم المستخدم (Username)', 'Username')}" class="w-full px-4 py-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  <input id="login-pass" type="password" autocomplete="current-password" required placeholder="${tAttr('كلمة المرور (Password)', 'Password')}" class="w-full px-4 py-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
                 <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg shadow-emerald-600/20 transition">🚀 ${t('دخول المنصة', 'Enter Academy')}</button>
               </form>
             </div>
 
-            <!-- Teacher Info & Booking (order-2 on mobile, order-1 on desktop) -->
             <div class="order-2 lg:order-1 lg:col-span-7 space-y-5">
               <div class="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-600 to-slate-900 text-white shadow-2xl space-y-5">
                 <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-start">
@@ -2447,7 +2445,7 @@
                   <span class="px-3 py-1.5 rounded-xl bg-white/15">🎓 ${t('شهادات موقّعة', 'Signed Certificates')}</span>
                 </div>
                 <div>
-                  <button type="button" onclick="launchWhatsApp('${escapeHtml(b.whatsappPhone || '')}','${escapeHtml(tPlain('السلام عليكم مستر إسلام، أريد الاستفسار عن الاشتراك في المنصة 🌟', 'Hello Mr Eslam, I would like to book my spot 🌟'))}')" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs sm:text-sm shadow-lg transition">
+                  <button type="button" onclick="launchWhatsApp('${escapeHtml(b.whatsappPhone || '')}','${tAttr('السلام عليكم مستر إسلام، أريد الاستفسار عن الاشتراك في المنصة 🌟', 'Hello Mr Eslam, I would like to book my spot 🌟')}')" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs sm:text-sm shadow-lg transition">
                     💬 ${t('احجز مكانك الآن عبر واتساب', 'Book Your Spot via WhatsApp')}
                   </button>
                 </div>
@@ -2499,7 +2497,7 @@
               return `
                 <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border space-y-2">
                   <p class="text-sm font-black">${idx + 1}. ${t(q.questionAr, q.questionEn)}</p>
-                  <textarea rows="3" oninput="saveExamAnswerDraft('${escapeHtml(examEntity.id)}','${escapeHtml(q.id)}',this.value)" placeholder="${tPlain('اكتب إجابتك هنا...', 'Write your answer here...')}" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(saved)}</textarea>
+                  <textarea rows="3" oninput="saveExamAnswerDraft('${escapeHtml(examEntity.id)}','${escapeHtml(q.id)}',this.value)" placeholder="${tAttr('اكتب إجابتك هنا...', 'Write your answer here...')}" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(saved)}</textarea>
                 </div>`;
             }
             const letters = ['A', 'B', 'C', 'D'];
@@ -2644,8 +2642,8 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 ${st.isPreview ? `<button type="button" onclick="exitStudentPreview()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black">↩️ ${t('العودة للوحة التحكم', 'Back to Admin')}</button>` : ''}
                 <button type="button" onclick="openStudentGradesModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">📊 ${t('درجاتي', 'Grades')}</button>
-                <button type="button" onclick="openMistakeBankModal()" title="${t('أخطائي', 'Mistakes')}" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-black">🧠</button>
-                <button type="button" onclick="openLeaderboardModal()" title="${t('لوحة الشرف', 'Leaderboard')}" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-black">🏆</button>
+                <button type="button" onclick="openMistakeBankModal()" title="${tAttr('أخطائي', 'Mistakes')}" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-black">🧠</button>
+                <button type="button" onclick="openLeaderboardModal()" title="${tAttr('لوحة الشرف', 'Leaderboard')}" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-black">🏆</button>
                 ${renderLangAndThemeControls()}
                 <button type="button" onclick="logout()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black">🚪 ${t('خروج', 'Logout')}</button>
               </div>
@@ -2691,7 +2689,7 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <h2 class="text-lg font-black">📚 ${t('منهجي الدراسي', 'My Curriculum')} — ${escapeHtml(getGradeDisplayName(st.grade))}</h2>
-                  <input value="${escapeHtml(ui.studentLessonSearch)}" oninput="ui.studentLessonSearch=this.value;renderApp();" placeholder="🔍 ${tPlain('ابحث عن درس...', 'Search lessons...')}" class="px-4 py-2 rounded-2xl border bg-white dark:bg-slate-900 text-xs font-bold w-full sm:w-64" />
+                  <input value="${escapeHtml(ui.studentLessonSearch)}" oninput="ui.studentLessonSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('ابحث عن درس...', 'Search lessons...')}" class="px-4 py-2 rounded-2xl border bg-white dark:bg-slate-900 text-xs font-bold w-full sm:w-64" />
                 </div>
                 ${myUnits.length ? myUnits.map(u => {
                   const q = (ui.studentLessonSearch || '').trim().toLowerCase();
@@ -2763,14 +2761,14 @@
                 ${GRADES.map(g => `<option value="${g.id}">${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
               <input id="gen-prefix" dir="ltr" value="ict" placeholder="Prefix" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
-              <input id="gen-days" type="number" min="0" value="30" placeholder="${tPlain('الصلاحية بالأيام (0=مفتوح)', 'Days (0=unlimited)')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-              <input id="gen-count" type="number" min="0" max="200" value="0" placeholder="${tPlain('أو توليد بالعدد فقط', 'Or count only')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input id="gen-days" type="number" min="0" value="30" placeholder="${tAttr('الصلاحية بالأيام (0=مفتوح)', 'Days (0=unlimited)')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input id="gen-count" type="number" min="0" max="200" value="0" placeholder="${tAttr('أو توليد بالعدد فقط', 'Or count only')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-              <textarea id="gen-names" rows="4" placeholder="${tPlain('أسماء الطلاب (كل اسم في سطر)', 'Student names (one per line)')}" class="p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-bold"></textarea>
-              <textarea id="gen-phones" dir="ltr" rows="4" placeholder="${tPlain('أرقام الطلاب (بنفس الترتيب)', 'Student phones (same order)')}" class="p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-mono"></textarea>
-              <textarea id="gen-parents" dir="ltr" rows="4" placeholder="${tPlain('أرقام أولياء الأمور (اختياري)', 'Parent phones (optional)')}" class="p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-mono"></textarea>
+              <textarea id="gen-names" rows="4" placeholder="${tAttr('أسماء الطلاب (كل اسم في سطر)', 'Student names (one per line)')}" class="p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-bold"></textarea>
+              <textarea id="gen-phones" dir="ltr" rows="4" placeholder="${tAttr('أرقام الطلاب (بنفس الترتيب)', 'Student phones (same order)')}" class="p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-mono"></textarea>
+              <textarea id="gen-parents" dir="ltr" rows="4" placeholder="${tAttr('أرقام أولياء الأمور (اختياري)', 'Parent phones (optional)')}" class="p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-mono"></textarea>
             </div>
 
             <button type="button" onclick="generateStudents()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow">✨ ${t('توليد الحسابات وحفظها على السحابة', 'Generate & Sync Accounts')}</button>
@@ -2779,17 +2777,17 @@
           <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border space-y-3">
             <div class="flex flex-wrap gap-2 text-xs">
               <select onchange="ui.studentStatusFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all" ${ui.studentStatusFilter === 'all' ? 'selected' : ''}>${t('الكل (النشطون)', 'All (Active)')}</option>
-                <option value="active" ${ui.studentStatusFilter === 'active' ? 'selected' : ''}>✅ ${t('نشط فقط', 'Active')}</option>
-                <option value="expired" ${ui.studentStatusFilter === 'expired' ? 'selected' : ''}>⏳ ${t('منتهي الصلاحية', 'Expired')}</option>
-                <option value="disabled" ${ui.studentStatusFilter === 'disabled' ? 'selected' : ''}>⛔ ${t('موقوف', 'Disabled')}</option>
-                <option value="archived" ${ui.studentStatusFilter === 'archived' ? 'selected' : ''}>📦 ${t('الأرشيف', 'Archived')}</option>
+                <option value="all" ${ui.studentStatusFilter === 'all' ? 'selected' : ''}>${tAttr('الكل (النشطون)', 'All (Active)')}</option>
+                <option value="active" ${ui.studentStatusFilter === 'active' ? 'selected' : ''}>✅ ${tAttr('نشط فقط', 'Active')}</option>
+                <option value="expired" ${ui.studentStatusFilter === 'expired' ? 'selected' : ''}>⏳ ${tAttr('منتهي الصلاحية', 'Expired')}</option>
+                <option value="disabled" ${ui.studentStatusFilter === 'disabled' ? 'selected' : ''}>⛔ ${tAttr('موقوف', 'Disabled')}</option>
+                <option value="archived" ${ui.studentStatusFilter === 'archived' ? 'selected' : ''}>📦 ${tAttr('الأرشيف', 'Archived')}</option>
               </select>
               <select onchange="ui.studentGradeFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل المراحل', 'All Grades')}</option>
+                <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
                 ${GRADES.map(g => `<option value="${g.id}" ${ui.studentGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
-              <input value="${escapeHtml(ui.studentSearch)}" oninput="ui.studentSearch=this.value;renderApp();" placeholder="🔍 ${tPlain('بحث بالاسم أو اليوزر أو الرقم...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input value="${escapeHtml(ui.studentSearch)}" oninput="ui.studentSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث بالاسم أو اليوزر أو الرقم...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
 
             <div class="space-y-2">
@@ -2802,12 +2800,12 @@
                       <p class="font-mono text-[11px] text-slate-500" dir="ltr">👤 ${escapeHtml(st.username)} / ${escapeHtml(st.password)} ${st.phone ? `| 📱 ${escapeHtml(st.phone)}` : ''} ${st.parentPhone ? `| 👨‍👩‍👧 ${escapeHtml(st.parentPhone)}` : ''}</p>
                     </div>
                     <div class="flex flex-wrap gap-1">
-                      <button type="button" onclick="sendStudentWhatsAppById('${st.id}','student','login')" title="${t('إرسال واتساب', 'WhatsApp')}" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-black">📲</button>
-                      <button type="button" onclick="openEditStudentModal('${st.id}')" title="${t('تعديل', 'Edit')}" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
-                      <button type="button" onclick="openRenewStudentModal('${st.id}')" title="${t('تجديد', 'Renew')}" class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 font-black">⏳</button>
-                      <button type="button" onclick="toggleStudentDisabled('${st.id}')" title="${t('إيقاف/تفعيل', 'Toggle')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${st.disabled ? '♻️' : '⛔'}</button>
-                      <button type="button" onclick="toggleStudentArchived('${st.id}')" title="${t('أرشفة/استعادة', 'Archive')}" class="px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-700 font-black">${st.archived ? '♻️📦' : '📦'}</button>
-                      <button type="button" onclick="deleteStudent('${st.id}')" title="${t('حذف نهائي', 'Delete')}" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
+                      <button type="button" onclick="sendStudentWhatsAppById('${st.id}','student','login')" title="${tAttr('إرسال واتساب', 'WhatsApp')}" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-black">📲</button>
+                      <button type="button" onclick="openEditStudentModal('${st.id}')" title="${tAttr('تعديل', 'Edit')}" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
+                      <button type="button" onclick="openRenewStudentModal('${st.id}')" title="${tAttr('تجديد', 'Renew')}" class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 font-black">⏳</button>
+                      <button type="button" onclick="toggleStudentDisabled('${st.id}')" title="${tAttr('إيقاف/تفعيل', 'Toggle')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${st.disabled ? '♻️' : '⛔'}</button>
+                      <button type="button" onclick="toggleStudentArchived('${st.id}')" title="${tAttr('أرشفة/استعادة', 'Archive')}" class="px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-700 font-black">${st.archived ? '♻️📦' : '📦'}</button>
+                      <button type="button" onclick="deleteStudent('${st.id}')" title="${tAttr('حذف نهائي', 'Delete')}" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
                     </div>
                   </div>`;
               }).join('') : `<p class="p-8 text-center text-slate-400 font-bold">${t('لا يوجد طلاب في هذه القائمة.', 'No students found.')}</p>`}
@@ -2856,10 +2854,10 @@
 
             <div class="flex flex-wrap gap-2 text-xs">
               <select onchange="ui.waGradeFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل المراحل', 'All Grades')}</option>
+                <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
                 ${GRADES.map(g => `<option value="${g.id}" ${ui.waGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
-              <input value="${escapeHtml(ui.waSearch)}" oninput="ui.waSearch=this.value;renderApp();" placeholder="🔍 ${tPlain('بحث بالاسم أو الرقم...', 'Search name or phone...')}" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input value="${escapeHtml(ui.waSearch)}" oninput="ui.waSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث بالاسم أو الرقم...', 'Search name or phone...')}" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
           </div>
 
@@ -2872,7 +2870,7 @@
                   <p class="text-[10px] font-mono text-slate-500" dir="ltr">📱 ${escapeHtml(st.phone || '—')} ${st.parentPhone ? `| 👨‍👩‍👧 ${escapeHtml(st.parentPhone)}` : ''}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="copyStudentWhatsAppById('${escapeHtml(st.id)}','${ui.waMsgMode}')" title="${t('نسخ الرسالة', 'Copy')}" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">📋</button>
+                  <button type="button" onclick="copyStudentWhatsAppById('${escapeHtml(st.id)}','${ui.waMsgMode}')" title="${tAttr('نسخ الرسالة', 'Copy')}" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">📋</button>
                   ${st.phone ? `<button type="button" onclick="sendStudentWhatsAppById('${escapeHtml(st.id)}','student','${ui.waMsgMode}')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">📲 ${t('للطالب', 'Student')}</button>` : ''}
                   ${st.parentPhone ? `<button type="button" onclick="sendStudentWhatsAppById('${escapeHtml(st.id)}','parent','${ui.waMsgMode}')" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">👨‍👩‍👧 ${t('لولي الأمر', 'Parent')}</button>` : ''}
                 </div>
@@ -2894,10 +2892,10 @@
                 ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
               <select onchange="ui.selectedPromptType=this.value" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="book" ${ui.selectedPromptType === 'book' ? 'selected' : ''}>📚 ${t('الكتاب / المنهج كامل (ثنائي اللغة)', 'Full Book (Bilingual)')}</option>
-                <option value="lesson" ${ui.selectedPromptType === 'lesson' ? 'selected' : ''}>📘 ${t('درس واحد شامل', 'Single Lesson')}</option>
-                <option value="questions" ${ui.selectedPromptType === 'questions' ? 'selected' : ''}>❓ ${t('أسئلة فقط', 'Questions Only')}</option>
-                <option value="exam" ${ui.selectedPromptType === 'exam' ? 'selected' : ''}>🏆 ${t('امتحان معتمد (20/20/20/40)', 'Certified Exam (20/20/20/40)')}</option>
+                <option value="book" ${ui.selectedPromptType === 'book' ? 'selected' : ''}>📚 ${tAttr('الكتاب / المنهج كامل (ثنائي اللغة)', 'Full Book (Bilingual)')}</option>
+                <option value="lesson" ${ui.selectedPromptType === 'lesson' ? 'selected' : ''}>📘 ${tAttr('درس واحد شامل', 'Single Lesson')}</option>
+                <option value="questions" ${ui.selectedPromptType === 'questions' ? 'selected' : ''}>❓ ${tAttr('أسئلة فقط', 'Questions Only')}</option>
+                <option value="exam" ${ui.selectedPromptType === 'exam' ? 'selected' : ''}>🏆 ${tAttr('امتحان معتمد (20/20/20/40)', 'Certified Exam (20/20/20/40)')}</option>
               </select>
               <button type="button" onclick="copySelectedPreparationPrompt()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-black">📋 ${t('نسخ برومبت تحضير', 'Copy Prompt')}</button>
             </div>
@@ -2991,7 +2989,7 @@
                     <p class="text-sm font-black">🏆 ${t(ex.titleAr, ex.titleEn)}</p>
                   </div>
                   <div class="flex gap-1 shrink-0">
-                    <button type="button" onclick="toggleStandaloneExamActive('${ex.id}')" title="${t('إظهار/إخفاء', 'Show/Hide')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${ex.active !== false ? '👁️' : '🙈'}</button>
+                    <button type="button" onclick="toggleStandaloneExamActive('${ex.id}')" title="${tAttr('إظهار/إخفاء', 'Show/Hide')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${ex.active !== false ? '👁️' : '🙈'}</button>
                     <button type="button" onclick="deleteStandaloneExam('${ex.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
                   </div>
                 </div>
@@ -3000,28 +2998,28 @@
           ` : `
             <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap gap-2 text-xs">
               <select onchange="ui.qbankGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل المراحل', 'All Grades')}</option>
+                <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
                 ${GRADES.map(g => `<option value="${g.id}" ${ui.qbankGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
               ${ui.qbankSubTab === 'standalone' ? `
                 <select onchange="ui.qbankCategory=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                  <option value="all">${t('كل التصنيفات', 'All Categories')}</option>
+                  <option value="all">${tAttr('كل التصنيفات', 'All Categories')}</option>
                   ${cats.map(c => `<option value="${escapeHtml(c)}" ${ui.qbankCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
                 </select>
               ` : ''}
               <select onchange="ui.qbankType=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل الأنواع', 'All Types')}</option>
+                <option value="all">${tAttr('كل الأنواع', 'All Types')}</option>
                 <option value="MCQ" ${ui.qbankType === 'MCQ' ? 'selected' : ''}>MCQ</option>
                 <option value="ESSAY" ${ui.qbankType === 'ESSAY' ? 'selected' : ''}>ESSAY</option>
               </select>
               <select onchange="ui.qbankDifficulty=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل المستويات', 'All Levels')}</option>
+                <option value="all">${tAttr('كل المستويات', 'All Levels')}</option>
                 <option value="easy" ${ui.qbankDifficulty === 'easy' ? 'selected' : ''}>Easy</option>
                 <option value="medium" ${ui.qbankDifficulty === 'medium' ? 'selected' : ''}>Medium</option>
                 <option value="above_medium" ${ui.qbankDifficulty === 'above_medium' ? 'selected' : ''}>Above Medium</option>
                 <option value="hard" ${ui.qbankDifficulty === 'hard' ? 'selected' : ''}>Hard</option>
               </select>
-              <input value="${escapeHtml(ui.qbankSearch)}" oninput="ui.qbankSearch=this.value;renderApp();" placeholder="🔍 ${tPlain('بحث في الأسئلة...', 'Search questions...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input value="${escapeHtml(ui.qbankSearch)}" oninput="ui.qbankSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث في الأسئلة...', 'Search questions...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
 
             <div class="space-y-2.5">
@@ -3080,10 +3078,10 @@
           <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap gap-2 flex-1">
               <select onchange="ui.gradesFilterGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${t('كل المراحل', 'All Grades')}</option>
+                <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
                 ${GRADES.map(g => `<option value="${g.id}" ${ui.gradesFilterGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
-              <input value="${escapeHtml(ui.gradesSearch)}" oninput="ui.gradesSearch=this.value;renderApp();" placeholder="🔍 ${tPlain('بحث باسم الطالب أو الامتحان...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input value="${escapeHtml(ui.gradesSearch)}" oninput="ui.gradesSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث باسم الطالب أو الامتحان...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
             <div class="flex gap-2">
               <button type="button" onclick="openCertDesignerModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-black">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
@@ -3166,8 +3164,8 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" onclick="openStandaloneLabModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-black">💻 ${t('المعمل', 'Lab')}</button>
                 <button type="button" onclick="enterStudentPreview()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-black">👁️ ${t('معاينة كطالب', 'Preview')}</button>
-                <button type="button" onclick="pullStateFromCloud(false)" title="${t('تحديث من السحابة', 'Pull Cloud')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">🔄</button>
-                <button type="button" onclick="pushStateToCloud()" title="${t('رفع للسحابة', 'Push Cloud')}" class="px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-black">☁️</button>
+                <button type="button" onclick="pullStateFromCloud(false)" title="${tAttr('تحديث من السحابة', 'Pull Cloud')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">🔄</button>
+                <button type="button" onclick="pushStateToCloud()" title="${tAttr('رفع للسحابة', 'Push Cloud')}" class="px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-black">☁️</button>
                 ${renderLangAndThemeControls()}
                 <button type="button" onclick="logout()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black">🚪 ${t('خروج', 'Logout')}</button>
               </div>
