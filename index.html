@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -240,6 +240,9 @@
     function loadUiPrefs() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY_UI_PREFS) || '{}') || {}; } catch { return {}; }
     }
+    function saveUiPrefs() {
+      try { localStorage.setItem(STORAGE_KEY_UI_PREFS, JSON.stringify({ lang: ui.lang, theme: ui.theme })); } catch {}
+    }
     const __prefs = loadUiPrefs();
 
     let ui = {
@@ -261,15 +264,108 @@
       curriculumGradeFilter: 'all',
       gradesSearch: '',
       gradesGradeFilter: 'all',
+      qbankSearch: '',
+      qbankGradeFilter: 'all',
+      qbankLessonFilter: 'all',
       studentLessonSearch: '',
       promptType: 'full_book',
       examAnswers: {},
       examSubmitted: false,
       examResult: null
     };
+    function openAdminAccountsModal() {
+      const adminAuth = (state.adminAuth) || { username: 'admin', password: '' };
+      const adminsList = Array.isArray(state.admins) ? state.admins : [];
+      openModal(t('👑 حسابي والأدمن المساعدين', '👑 My Account & Sub-Admins'), `
+        <div class="space-y-5 text-xs">
+          <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
+            <h4 class="font-black text-indigo-900 dark:text-indigo-200">🔑 ${t('تغيير بيانات دخول الأدمن الأساسي (المحلي)', 'Change Primary Admin Credentials')}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-[11px] font-black mb-1">${t('اسم المستخدم', 'Username')}</label><input id="adm-main-user" dir="ltr" value="${escapeHtml(adminAuth.username || 'admin')}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono font-bold" /></div>
+              <div><label class="block text-[11px] font-black mb-1">${t('كلمة المرور الجديدة', 'New Password')}</label><input id="adm-main-pass" type="password" dir="ltr" autocomplete="new-password" placeholder="${t('اتركه فارغاً للإبقاء على الحالية', 'Leave blank to keep current')}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono font-bold" /></div>
+            </div>
+            <div class="flex justify-end"><button type="button" onclick="savePrimaryAdminCredentials()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black">💾 ${t('حفظ بيانات الأدمن الأساسي', 'Save Primary Admin')}</button></div>
+          </div>
 
-    function saveUiPrefs() {
-      try { localStorage.setItem(STORAGE_KEY_UI_PREFS, JSON.stringify({ lang: ui.lang, theme: ui.theme })); } catch {}
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <h4 class="font-black">➕ ${t('إضافة أدمن مساعد جديد بصلاحيات مخصصة', 'Add New Sub-Admin')}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="sub-adm-name" placeholder="${t('الاسم (مثلاً: أ. سارة)', 'Display Name')}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" />
+              <input id="sub-adm-user" dir="ltr" placeholder="username" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono" />
+              <input id="sub-adm-pass" type="password" dir="ltr" autocomplete="new-password" placeholder="password" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono" />
+            </div>
+            <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border cursor-pointer"><input type="checkbox" class="sub-adm-perm accent-mint-600" value="students" checked /> ${t('الطلاب', 'Students')}</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border cursor-pointer"><input type="checkbox" class="sub-adm-perm accent-mint-600" value="curriculum" checked /> ${t('المنهج', 'Curriculum')}</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border cursor-pointer"><input type="checkbox" class="sub-adm-perm accent-mint-600" value="qbank" checked /> ${t('بنك الأسئلة', 'Question Bank')}</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border cursor-pointer"><input type="checkbox" class="sub-adm-perm accent-mint-600" value="grades" checked /> ${t('الدرجات', 'Grades')}</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border cursor-pointer"><input type="checkbox" class="sub-adm-perm accent-mint-600" value="branding" /> ${t('الإعدادات', 'Settings')}</label>
+            </div>
+            <div class="flex justify-end"><button type="button" onclick="addSubAdminAccount()" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white font-black">➕ ${t('إضافة المساعد', 'Add Sub-Admin')}</button></div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="font-black">👥 ${t('الأدمن المساعدون الحاليون', 'Current Sub-Admins')} (${adminsList.length})</h4>
+            ${adminsList.length ? adminsList.map(a => `
+              <div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="font-black">${escapeHtml(a.name)} <span class="font-mono text-[10px] text-slate-500" dir="ltr">(${escapeHtml(a.username)})</span> ${a.disabled ? `<span class="text-rose-600 text-[10px]">⛔ موقوف</span>` : `<span class="text-emerald-600 text-[10px]">✅ نشط</span>`}</p>
+                  <p class="text-[10px] text-slate-500">${(a.perms || []).join(' • ')}</p>
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="toggleSubAdminDisabled('${escapeHtml(a.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-[10px] font-black">${a.disabled ? '♻️' : '⛔'}</button>
+                  <button type="button" onclick="deleteSubAdminAccount('${escapeHtml(a.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
+                </div>
+              </div>`).join('') : `<p class="text-center py-4 text-slate-400 font-bold">${t('لا يوجد أدمن مساعدون حالياً.', 'No sub-admins yet.')}</p>`}
+          </div>
+        </div>`, 'max-w-2xl');
+    }
+
+    async function savePrimaryAdminCredentials() {
+      const un = (document.getElementById('adm-main-user')?.value || '').trim();
+      const pw = (document.getElementById('adm-main-pass')?.value || '').trim();
+      if (!un) return showToast(tPlain('أدخل اسم المستخدم أولاً.', 'Enter username first.'), 'error');
+      state.adminAuth = state.adminAuth || { username: 'admin', password: '' };
+      state.adminAuth.username = un;
+      if (pw) {
+        if (pw.length < 4) return showToast(tPlain('كلمة المرور يجب أن تكون 4 أحرف على الأقل.', 'Password too short.'), 'error');
+        state.adminAuth.password = pw;
+      }
+      await saveState('admin');
+      showToast(tPlain('تم حفظ بيانات دخول الأدمن الأساسي بنجاح ✓', 'Primary admin credentials updated ✓'));
+      openAdminAccountsModal();
+    }
+
+    async function addSubAdminAccount() {
+      const name = (document.getElementById('sub-adm-name')?.value || '').trim();
+      const username = (document.getElementById('sub-adm-user')?.value || '').trim();
+      const password = (document.getElementById('sub-adm-pass')?.value || '').trim();
+      const perms = Array.from(document.querySelectorAll('.sub-adm-perm:checked')).map(c => c.value);
+      if (!name || !username || !password) return showToast(tPlain('أكمل الاسم واسم المستخدم وكلمة المرور.', 'Fill all fields.'), 'error');
+      if (!perms.length) return showToast(tPlain('اختر صلاحية واحدة على الأقل.', 'Select at least one permission.'), 'error');
+      state.admins = Array.isArray(state.admins) ? state.admins : [];
+      if (state.admins.some(a => String(a.username || '').toLowerCase() === username.toLowerCase())) {
+        return showToast(tPlain('اسم المستخدم مستخدم بالفعل.', 'Username already exists.'), 'error');
+      }
+      state.admins.push({ id: uid('adm'), name, username, password, perms, disabled: false, createdAt: Date.now() });
+      await saveState('admins');
+      showToast(tPlain('تمت إضافة الأدمن المساعد بنجاح ✓', 'Sub-admin added ✓'));
+      openAdminAccountsModal();
+    }
+
+    async function toggleSubAdminDisabled(id) {
+      const a = (state.admins || []).find(x => x.id === id);
+      if (!a) return;
+      a.disabled = !a.disabled;
+      await saveState('admins');
+      openAdminAccountsModal();
+    }
+
+    async function deleteSubAdminAccount(id) {
+      state.admins = (state.admins || []).filter(x => x.id !== id);
+      await saveState('admins');
+      showToast(tPlain('تم حذف الأدمن المساعد.', 'Sub-admin deleted.'), 'info');
+      openAdminAccountsModal();
     }
 
     function applyDocumentDirectionAndTheme() {
@@ -405,8 +501,6 @@
       }
       return { status: 'active', daysLeft: null };
     }
-    function hasAdminPerm() { return true; }
-    function getFirstAllowedAdminTab() { return 'students'; }
     function isLessonCertifiedForCert(les) { return !!(les && les.isCertifiedExam); }
     function registerCertLookup(key, obj) { window.__certLookup = window.__certLookup || {}; window.__certLookup[key] = obj; return key; }
 
@@ -602,11 +696,74 @@
       setTimeout(updateCertPreviewLive, 40);
     }
 
-    function openAdminAccountsModal() { showToast(tPlain('إدارة الأدمن المساعدين جاهزة.', 'Sub-admins modal ready.'), 'info'); }
     function openSecurityPrivacyModal() { showToast(tPlain('إعدادات الأمان و Pro Rules محفوظة.', 'Security settings ready.'), 'info'); }
     function openPlatformGuideModal() { showToast(tPlain('جولة المنصة التفاعلية.', 'Platform guide.'), 'info'); }
     function openMistakeBankModal() { showToast(tPlain('لا توجد أخطاء مسجلة بعد.', 'No mistakes recorded yet.'), 'info'); }
-    function copySelectedPreparationPrompt() { copyTextSafe('أعد شرحاً وافياً وأسئلة بصيغة JSON لمنصة Mr Eslam Academy.'); }
+    function copySelectedPreparationPrompt() {
+      const type = ui.promptType || 'full_book';
+      const commonRules = `قواعد الجودة والالتزام الصارمة:
+1. املأ جميع الحقول باللغتين **العربية والإنجليزية معاً بنسبة 100%** (titleAr/titleEn, content/contentEn, flashcards/flashcardsEn, questionAr/questionEn, options/optionsEn, explanationAr/explanationEn) لكي تعمل المنصة فوراً عند تبديل اللغة بين (عربي / EN / ع+EN معاً).
+2. استخدم صيغة ### عنوان البطاقة لكل بطاقة شرح داخل content و contentEn.
+3. استخدم صيغة (Term : التعريف) داخل flashcards و flashcardsEn.
+4. لا تضع أي نصوص أو مقدمات خارج بلوك JSON، ولا تضع فواصل زائدة.`;
+
+      const prompts = {
+        full_book: `أنت مهندس المناهج الرقمية ثنائية اللغة لمنصة (Mr Eslam Academy) لمادة ICT والبرمجة.
+حلل الكتاب/المنهج المرفق وأخرجه **كاملاً باللغتين العربية والإنجليزية بنسبة 100%** داخل ملف JSON واحد بالهيكل التالي:
+{
+  "grade": "m1",
+  "units": [
+    {
+      "titleAr": "الوحدة الأولى: ...",
+      "titleEn": "Unit 1: ...",
+      "lessons": [
+        {
+          "titleAr": "الدرس الأول: ...",
+          "titleEn": "Lesson 1: ...",
+          "videoUrl": "",
+          "examDurationMinutes": 15,
+          "labType": "HTML/CSS/JS أو Python 3",
+          "content": "### عنوان البطاقة 1\\nشرح مبسط بالعربي...",
+          "contentEn": "### Card 1 Title\\nClear English explanation...",
+          "flashcards": "Term : التعريف بالعربي",
+          "flashcardsEn": "Term : English definition",
+          "starterCode": "كود عملي صحيح ومشروح",
+          "questions": [
+            {
+              "type": "MCQ",
+              "questionAr": "نص السؤال بالعربي؟",
+              "questionEn": "Question text in English?",
+              "options": ["أ", "ب", "ج", "د"],
+              "optionsEn": ["A", "B", "C", "D"],
+              "correctAnswer": "A",
+              "explanationAr": "سبب صحة الإجابة بالعربي.",
+              "explanationEn": "Why this answer is correct in English."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+${commonRules}`,
+        single_lesson: `أنت مهندس المناهج الرقمية ثنائية اللغة لمنصة (Mr Eslam Academy).
+أخرج **الدرس المرفق كاملاً وشاملاً لكل جزئية باللغتين العربية والإنجليزية بنسبة 100%** (بدون تقييد بعدد ثابت للبطاقات أو الأسئلة) داخل ملف JSON واحد بنفس هيكل units -> lessons -> questions:
+${commonRules}`,
+        questions_only: `أنت خبير وضع الأسئلة لمنصة (Mr Eslam Academy).
+استخرج **بنك أسئلة شامل ومتنوع (MCQ + صح/خطأ + مقالي) باللغتين العربية والإنجليزية 100%** داخل مصفوفة JSON باسم "questions" مع explanationAr و explanationEn و keywords للأسئلة المقالية.
+${commonRules}`,
+        certified_exam: `أنت خبير قياس وتقويم لمنصة (Mr Eslam Academy).
+أعد **امتحاناً معتمداً (isCertifiedExam: true) باللغتين العربية والإنجليزية 100%** داخل ملف JSON بتوزيع الصعوبة التالي حرفياً:
+- 20% أسئلة سهلة (تذكر وفهم مباشر)
+- 20% أسئلة متوسطة (تطبيق)
+- 20% أسئلة فوق المتوسطة (تحليل)
+- 40% أسئلة صعبة (مهارات تفكير عليا وحل مشكلات برمجية)
+${commonRules}`
+      };
+
+      copyTextSafe(prompts[type] || prompts.full_book);
+      showToast(tPlain('تم نسخ برومبت التحضير ثنائي اللغة (عربي + إنجليزي) بنجاح ✓', 'Bilingual preparation prompt copied ✓'));
+    }
     function smartParseJsonText(txt) { return JSON.parse(String(txt || '').replace(/```json|```/gi, '').trim()); }
     function compressImageFile(file) {
       return new Promise((res, rej) => {
@@ -670,8 +827,20 @@
       renderApp();
     }
     function switchLessonTab(tab) { ui.lessonTab = tab; renderApp(); }
-    function getLessonContentForLang(les) { return ui.lang === 'en' ? (les.contentEn || les.content || '') : (les.content || ''); }
-    function getLessonFlashcardsForLang(les) { return ui.lang === 'en' ? (les.flashcardsEn || les.flashcards || '') : (les.flashcards || ''); }
+    function getLessonContentForLang(les) {
+      const ar = String(les.content || '').trim();
+      const en = String(les.contentEn || '').trim();
+      if (ui.lang === 'en') return en || ar;
+      if (ui.lang === 'both') return [ar, en].filter(Boolean).join('\n\n');
+      return ar || en;
+    }
+    function getLessonFlashcardsForLang(les) {
+      const ar = String(les.flashcards || '').trim();
+      const en = String(les.flashcardsEn || '').trim();
+      if (ui.lang === 'en') return en || ar;
+      if (ui.lang === 'both') return [ar, en].filter(Boolean).join('\n');
+      return ar || en;
+    }
     function parseLessonCards(txt) {
       const blocks = String(txt || '').split(/(?=^###\s)/m).map(b => b.trim()).filter(Boolean);
       if (!blocks.length) return [{ title: tPlain('ملخص الدرس', 'Lesson Summary'), body: String(txt || '') }];
@@ -695,9 +864,21 @@
       return `<div class="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900"><iframe src="${escapeHtml(safe)}" title="${escapeHtml(title)}" class="w-full h-full" allowfullscreen></iframe></div>`;
     }
     function getActiveExamQuestions(les) { return Array.isArray(les.questions) ? les.questions : []; }
-    function getQuestionOptionsForLang(q) { return ui.lang === 'en' && Array.isArray(q.optionsEn) ? q.optionsEn : (q.options || []); }
+    function getQuestionOptionsForLang(q) {
+      const ar = Array.isArray(q.options) ? q.options : [];
+      const en = Array.isArray(q.optionsEn) ? q.optionsEn : [];
+      if (ui.lang === 'en') return en.length ? en : ar;
+      if (ui.lang === 'both') return ar.map((o, i) => (o && en[i]) ? `${o} / ${en[i]}` : (o || en[i] || ''));
+      return ar.length ? ar : en;
+    }
     function getQuestionCorrectDisplayForLang(q) { return String(q.correctAnswer || ''); }
-    function getQuestionExplanationForLang(q) { return ui.lang === 'en' ? (q.explanationEn || q.explanationAr || '') : (q.explanationAr || ''); }
+    function getQuestionExplanationForLang(q) {
+      const ar = String(q.explanationAr || '').trim();
+      const en = String(q.explanationEn || '').trim();
+      if (ui.lang === 'en') return en || ar;
+      if (ui.lang === 'both') return [ar, en].filter(Boolean).join(' / ');
+      return ar || en;
+    }
     function getMcqOptionClass(selected) {
       return `flex items-center gap-2 p-3 rounded-xl border text-xs font-bold cursor-pointer ${selected ? 'bg-mint-50 dark:bg-mint-950/40 border-mint-500 text-mint-800 dark:text-mint-200' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`;
     }
@@ -754,16 +935,44 @@
       const un = (document.getElementById('login-username')?.value || '').trim();
       const pw = (document.getElementById('login-password')?.value || '').trim();
       if (!un || !pw) return;
-      if ((un.toLowerCase() === 'admin' && pw === 'admin123') || un.toLowerCase() === 'eslam.magdy.mahmoud@gmail.com') {
-        ui.role = 'admin'; ui.activeAdminName = state.branding.teacherName || 'Admin'; ui.isAdminPreview = false;
+
+      // 1. الدخول بحساب الأدمن الأساسي (أو المخصص بعد تغيير الباسورد)
+      const mainUser = ((state.adminAuth && state.adminAuth.username) || 'admin').toLowerCase();
+      const mainPass = (state.adminAuth && state.adminAuth.password) || 'admin123';
+      if ((un.toLowerCase() === mainUser && pw === mainPass) || (un.toLowerCase() === 'eslam.magdy.mahmoud@gmail.com' && pw === mainPass)) {
+        ui.role = 'admin';
+        ui.activeAdminName = state.branding.teacherName || 'Admin';
+        ui.activeAdminPerms = null; // كامل الصلاحيات
+        ui.isAdminPreview = false;
         saveSession(); renderApp(); showToast(tPlain('مرحباً بك في لوحة التحكم ✓', 'Welcome Admin ✓')); return;
       }
+
+      // 2. الدخول بحساب أدمن مساعد (Sub-Admin)
+      const subAdm = (state.admins || []).find(a => !a.disabled && String(a.username || '').toLowerCase() === un.toLowerCase() && String(a.password || '') === pw);
+      if (subAdm) {
+        ui.role = 'admin';
+        ui.activeAdminName = subAdm.name || subAdm.username;
+        ui.activeAdminPerms = Array.isArray(subAdm.perms) ? subAdm.perms : ['students'];
+        ui.isAdminPreview = false;
+        saveSession(); renderApp(); showToast(tPlain(`مرحباً بك يا ${ui.activeAdminName} ✓`, `Welcome ${ui.activeAdminName} ✓`)); return;
+      }
+
+      // 3. الدخول بحساب طالب
       const st = getCleanStudentsForPersistence().find(s => String(s.username || '').toLowerCase() === un.toLowerCase() && String(s.password || '') === pw);
       if (!st) return showToast(tPlain('بيانات الدخول غير صحيحة.', 'Invalid credentials.'), 'error');
       const acc = getStudentAccessInfo(st);
       if (acc.status !== 'active') return showToast(tPlain('الحساب موقوف أو منتهي الصلاحية.', 'Account disabled or expired.'), 'error');
       ui.role = 'student'; ui.currentStudentId = st.id; ui.activeLessonId = null;
       st.lastLoginAt = Date.now(); saveState(); saveSession(); renderApp();
+    }
+
+    function hasAdminPerm(tabId) {
+      if (!Array.isArray(ui.activeAdminPerms)) return true;
+      return ui.activeAdminPerms.includes(tabId);
+    }
+    function getFirstAllowedAdminTab() {
+      if (!Array.isArray(ui.activeAdminPerms) || !ui.activeAdminPerms.length) return 'students';
+      return ui.activeAdminPerms[0];
     }
 
     function logout() {
@@ -774,7 +983,203 @@
     }
 
     // =========================================================================
-    // 8.5. INTERACTIVE CODE LAB (HTML/CSS/JS & PYTHON 3) + EXAM TIMERS + GRADES MODAL
+    // 9.5. QUESTION BANK & SMART EXAM GENERATOR (UNIT / MULTI-LESSON)
+    // =========================================================================
+    function getAllBankQuestions() {
+      const list = [];
+      (state.lessons || []).forEach(les => {
+        const unit = (state.units || []).find(u => u.id === les.unitId);
+        (les.questions || []).forEach(q => {
+          list.push({
+            ...q,
+            lessonId: les.id,
+            lessonTitle: tPlain(les.titleAr, les.titleEn),
+            unitId: unit ? unit.id : '',
+            unitTitle: unit ? tPlain(unit.titleAr, unit.titleEn) : '',
+            gradeId: unit ? unit.grade : ''
+          });
+        });
+      });
+      return list;
+    }
+
+    function renderQuestionBankListOnly() {
+      const box = document.getElementById('admin-qbank-list');
+      if (!box) return;
+      const q = (ui.qbankSearch || '').trim().toLowerCase();
+      const list = getAllBankQuestions().filter(item => {
+        if (ui.qbankGradeFilter !== 'all' && item.gradeId !== ui.qbankGradeFilter) return false;
+        if (ui.qbankLessonFilter !== 'all' && item.lessonId !== ui.qbankLessonFilter) return false;
+        if (q && !`${item.questionAr} ${item.questionEn} ${item.lessonTitle}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!list.length) {
+        box.innerHTML = `<div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-dashed text-center text-xs font-bold text-slate-400">${t('لا توجد أسئلة مطابقة حالياً.', 'No matching questions found.')}</div>`;
+        return;
+      }
+      box.innerHTML = list.map((item, idx) => `
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1 flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+              <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHtml(getGradeDisplayName(item.gradeId))}</span>
+              <span class="px-2 py-0.5 rounded-full bg-mint-50 text-mint-700">${escapeHtml(item.lessonTitle)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600">${escapeHtml(item.type || 'MCQ')}</span>
+            </div>
+            <p class="text-xs sm:text-sm font-black">${idx + 1}. ${escapeHtml(item.questionAr || item.questionEn)}</p>
+            <p class="text-[11px] font-bold text-emerald-600">${t('الإجابة:', 'Answer:')} ${escapeHtml(item.correctAnswer || '')}</p>
+          </div>
+          <button type="button" onclick="deleteQuestionFromBank('${escapeHtml(item.lessonId)}','${escapeHtml(item.id)}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-[10px] font-black shrink-0">🗑️</button>
+        </div>`).join('');
+    }
+
+    async function deleteQuestionFromBank(lessonId, qId) {
+      const les = state.lessons.find(l => l.id === lessonId);
+      if (!les) return;
+      les.questions = (les.questions || []).filter(q => q.id !== qId);
+      await saveState('lessons');
+      renderQuestionBankListOnly();
+      showToast(tPlain('تم حذف السؤال من البنك.', 'Question deleted.'), 'info');
+    }
+
+    function openAddQuestionToBankModal() {
+      const lessons = state.lessons || [];
+      if (!lessons.length) return showToast(tPlain('أضف درساً واحداً على الأقل أولاً.', 'Add a lesson first.'), 'error');
+      openModal(t('➕ إضافة سؤال جديد إلى بنك الأسئلة', '➕ Add New Question'), `
+        <div class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-black mb-1">${t('اختر الدرس التابع له السؤال', 'Target Lesson')}</label>
+            <select id="qb-les-id" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold">${lessons.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(tPlain(l.titleAr, l.titleEn))}</option>`).join('')}</select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="qb-q-ar" placeholder="${t('نص السؤال بالعربي', 'Question (Arabic)')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" />
+            <input id="qb-q-en" dir="ltr" placeholder="Question (English)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="qb-opt-a" placeholder="A) ..." class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border" />
+            <input id="qb-opt-b" placeholder="B) ..." class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border" />
+            <input id="qb-opt-c" placeholder="C) ..." class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border" />
+            <input id="qb-opt-d" placeholder="D) ..." class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="qb-correct" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-black"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
+            <input id="qb-exp" placeholder="${t('تفسير الإجابة (اختياري)', 'Explanation')}" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border" />
+          </div>
+          <div class="flex justify-end"><button type="button" onclick="commitAddQuestionToBank()" class="px-5 py-2 rounded-xl bg-mint-600 text-white font-black">💾 ${t('إضافة السؤال', 'Save Question')}</button></div>
+        </div>`, 'max-w-xl');
+    }
+
+    async function commitAddQuestionToBank() {
+      const lesId = document.getElementById('qb-les-id')?.value;
+      const qAr = (document.getElementById('qb-q-ar')?.value || '').trim();
+      const qEn = (document.getElementById('qb-q-en')?.value || '').trim();
+      if (!lesId || (!qAr && !qEn)) return showToast(tPlain('اكتب نص السؤال أولاً.', 'Enter question text.'), 'error');
+      const les = state.lessons.find(l => l.id === lesId);
+      if (!les) return;
+      les.questions = Array.isArray(les.questions) ? les.questions : [];
+      les.questions.push({
+        id: uid('q'),
+        type: 'MCQ',
+        questionAr: qAr || qEn,
+        questionEn: qEn || qAr,
+        options: [
+          document.getElementById('qb-opt-a')?.value || 'أ',
+          document.getElementById('qb-opt-b')?.value || 'ب',
+          document.getElementById('qb-opt-c')?.value || '',
+          document.getElementById('qb-opt-d')?.value || ''
+        ],
+        optionsEn: [
+          document.getElementById('qb-opt-a')?.value || 'A',
+          document.getElementById('qb-opt-b')?.value || 'B',
+          document.getElementById('qb-opt-c')?.value || '',
+          document.getElementById('qb-opt-d')?.value || ''
+        ],
+        correctAnswer: document.getElementById('qb-correct')?.value || 'A',
+        explanationAr: document.getElementById('qb-exp')?.value || '',
+        explanationEn: document.getElementById('qb-exp')?.value || ''
+      });
+      closeModal();
+      await saveState('lessons');
+      renderQuestionBankListOnly();
+      showToast(tPlain('تمت إضافة السؤال بنجاح ✓', 'Question added ✓'));
+    }
+
+    function openGenerateExamModal() {
+      const units = state.units || [];
+      if (!units.length) return showToast(tPlain('لا توجد وحدات لإنشاء امتحان.', 'No units available.'), 'error');
+      openModal(t('⚡ توليد امتحان عشوائي (لوحدة أو مجموعة دروس)', '⚡ Generate Exam (Unit / Multi-Lesson)'), `
+        <div class="space-y-4 text-xs">
+          <div>
+            <label class="block text-[11px] font-black mb-1">${t('عنوان الامتحان الجديد', 'New Exam Title')}</label>
+            <input id="ge-title" value="${t('امتحان شامل معتمد', 'Certified Comprehensive Exam')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-[11px] font-black mb-1">${t('عدد الأسئلة المطلوبة', 'Question Count')}</label><input id="ge-count" type="number" min="1" max="100" value="10" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-mono font-bold" /></div>
+            <div><label class="block text-[11px] font-black mb-1">${t('المدة (بالدقائق)', 'Duration (min)')}</label><input id="ge-duration" type="number" min="0" value="15" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-mono font-bold" /></div>
+          </div>
+          <div class="space-y-2 max-h-[38vh] overflow-y-auto p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border">
+            <p class="font-black text-[11px] mb-1">✅ ${t('اختر الوحدات أو الدروس التي تريد سحب الأسئلة منها:', 'Select Units / Lessons:')}</p>
+            ${units.map(u => {
+              const uLessons = (state.lessons || []).filter(l => l.unitId === u.id);
+              return `<div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border space-y-1.5">
+                <label class="flex items-center gap-2 font-black cursor-pointer">
+                  <input type="checkbox" class="accent-indigo-600" onchange="this.closest('div').querySelectorAll('.ge-les-chk').forEach(c=>c.checked=this.checked)" checked />
+                  <span>📦 ${escapeHtml(tPlain(u.titleAr, u.titleEn))} (${escapeHtml(getGradeDisplayName(u.grade))})</span>
+                </label>
+                <div class="ps-5 flex flex-col gap-1">
+                  ${uLessons.map(l => `<label class="inline-flex items-center gap-2 text-[11px] font-bold cursor-pointer"><input type="checkbox" class="ge-les-chk accent-mint-600" value="${escapeHtml(l.id)}" data-unit="${escapeHtml(u.id)}" checked /><span>${escapeHtml(tPlain(l.titleAr, l.titleEn))} <span class="text-slate-400">(${(l.questions || []).length} س)</span></span></label>`).join('')}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <label class="inline-flex items-center gap-2 font-black cursor-pointer"><input id="ge-cert" type="checkbox" checked class="accent-amber-500" /> 🎓 ${t('تفعيل الشهادة الرقمية عند حصول الطالب على 90%+', 'Issue Certificate (90%+)')}</label>
+          <div class="flex justify-end"><button type="button" onclick="commitGenerateRandomExam()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">🚀 ${t('توليد ونشر الامتحان الآن', 'Generate & Publish Exam')}</button></div>
+        </div>`, 'max-w-2xl');
+    }
+
+    async function commitGenerateRandomExam() {
+      const selectedLesIds = Array.from(document.querySelectorAll('.ge-les-chk:checked')).map(c => c.value);
+      if (!selectedLesIds.length) return showToast(tPlain('اختر درساً واحداً على الأقل.', 'Select at least one lesson.'), 'error');
+      const pool = [];
+      selectedLesIds.forEach(lid => {
+        const les = state.lessons.find(l => l.id === lid);
+        if (les && Array.isArray(les.questions)) pool.push(...les.questions);
+      });
+      if (!pool.length) return showToast(tPlain('الدروس المختارة لا تحتوي على أسئلة بعد.', 'No questions in selected lessons.'), 'error');
+
+      // خلط الأسئلة عشوائياً
+      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+      const count = Math.max(1, Math.min(shuffled.length, parseInt(document.getElementById('ge-count')?.value || '10', 10) || 10));
+      const chosen = shuffled.slice(0, count).map(q => ({ ...q, id: uid('gq') }));
+      const firstLes = state.lessons.find(l => l.id === selectedLesIds[0]);
+      const title = (document.getElementById('ge-title')?.value || 'امتحان شامل معتمد').trim();
+      const duration = Math.max(0, parseInt(document.getElementById('ge-duration')?.value || '15', 10) || 15);
+      const isCert = !!document.getElementById('ge-cert')?.checked;
+
+      state.lessons.push({
+        id: uid('lexam'),
+        unitId: firstLes ? firstLes.unitId : (state.units[0] && state.units[0].id),
+        titleAr: `📝 ${title}`,
+        titleEn: `📝 ${title}`,
+        videoUrl: '',
+        labType: 'HTML/CSS/JS',
+        examDurationMinutes: duration,
+        isCertifiedExam: isCert,
+        content: `### ${title}\nهذا الامتحان تم توليده عشوائياً من **${selectedLesIds.length}** درس/دروس (${chosen.length} سؤال).`,
+        contentEn: `### ${title}\nAuto-generated exam from **${selectedLesIds.length}** lesson(s) (${chosen.length} questions).`,
+        flashcards: '',
+        flashcardsEn: '',
+        starterCode: '',
+        questions: chosen
+      });
+
+      closeModal();
+      await saveState('lessons');
+      ui.adminTab = 'curriculum';
+      renderApp();
+      showToast(tPlain(`تم توليد ونشر الامتحان (${chosen.length} سؤال) بنجاح ✓`, `Exam published (${chosen.length} Qs) ✓`));
+    }
+
+    // =========================================================================
+    // 9.6. INTERACTIVE CODE LAB (WEB + PYTHON 3 PYODIDE) & EXAM TIMERS
     // =========================================================================
     let __pyodidePromise = null;
     let __examTimerInterval = null;
@@ -783,24 +1188,21 @@
       if (window.__pyodideInstance) return Promise.resolve(window.__pyodideInstance);
       if (__pyodidePromise) return __pyodidePromise;
       __pyodidePromise = new Promise((resolve, reject) => {
-        const loadScript = () => {
-          if (typeof window.loadPyodide === 'function') {
-            window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' })
-              .then(py => { window.__pyodideInstance = py; resolve(py); })
-              .catch(err => { __pyodidePromise = null; reject(err); });
-            return;
-          }
-          const s = document.createElement('script');
-          s.src = 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js';
-          s.onload = () => {
-            window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' })
-              .then(py => { window.__pyodideInstance = py; resolve(py); })
-              .catch(err => { __pyodidePromise = null; reject(err); });
-          };
-          s.onerror = () => { __pyodidePromise = null; reject(new Error('تعذّر تحميل محرك Python 3 (تأكد من الاتصال بالإنترنت).')); };
-          document.head.appendChild(s);
+        if (typeof window.loadPyodide === 'function') {
+          window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' })
+            .then(py => { window.__pyodideInstance = py; resolve(py); })
+            .catch(err => { __pyodidePromise = null; reject(err); });
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js';
+        s.onload = () => {
+          window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' })
+            .then(py => { window.__pyodideInstance = py; resolve(py); })
+            .catch(err => { __pyodidePromise = null; reject(err); });
         };
-        loadScript();
+        s.onerror = () => { __pyodidePromise = null; reject(new Error('تعذّر تحميل محرك Python 3 (تأكد من الاتصال بالإنترنت).')); };
+        document.head.appendChild(s);
       });
       return __pyodidePromise;
     }
@@ -1566,6 +1968,7 @@
       const tabs = [
         ['students', t('👥 الحسابات والواتساب', '👥 Students')],
         ['curriculum', t('📚 مصنع المنهج والبرومبت', '📚 Curriculum & Prompts')],
+        ['qbank', t('🗃️ بنك الأسئلة والامتحانات', '🗃️ Question Bank')],
         ['grades', t('📊 سجل الدرجات والشهادة', '📊 Grades & Certs')],
         ['branding', t('🎨 الهوية والإعدادات', '🎨 Branding & Settings')]
       ].filter(([id]) => hasAdminPerm(id));
@@ -1626,6 +2029,25 @@
             </div>
           </div>
           <div id="admin-curriculum-list" class="space-y-4"></div>
+        </div>`;
+      } else if (ui.adminTab === 'qbank') {
+        const totalQs = getAllBankQuestions().length;
+        bodyHtml = `<div class="space-y-4">
+          <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-black">🗃️ ${t('إجمالي الأسئلة:', 'Total Qs:')} ${totalQs}</span>
+              <input type="text" value="${escapeHtml(ui.qbankSearch || '')}" oninput="ui.qbankSearch=this.value;renderQuestionBankListOnly()" placeholder="${t('بحث في الأسئلة...', 'Search questions...')}" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" />
+              <select onchange="ui.qbankGradeFilter=this.value;renderQuestionBankListOnly()" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold">
+                <option value="all">${t('كل المراحل', 'All Grades')}</option>
+                ${GRADES.map(g => `<option value="${g.id}" ${ui.qbankGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(t(g.ar, g.en))}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openAddQuestionToBankModal()" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs font-black">➕ ${t('إضافة سؤال', 'Add Question')}</button>
+              <button type="button" onclick="openGenerateExamModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm">⚡ ${t('توليد امتحان من وحدة/دروس', 'Generate Exam')}</button>
+            </div>
+          </div>
+          <div id="admin-qbank-list" class="space-y-2.5"></div>
         </div>`;
       } else if (ui.adminTab === 'grades') {
         const realGrades = (state.grades || []).filter(g => g && !g.isLeaderboardStub);
@@ -1701,6 +2123,7 @@
         appEl.dataset.rendered = '1';
         if (ui.role === 'admin' && ui.adminTab === 'students') { refreshGenUnitsChecklist(); renderStudentsTableBodyOnly(); }
         if (ui.role === 'admin' && ui.adminTab === 'curriculum') renderCurriculumListOnly();
+        if (ui.role === 'admin' && ui.adminTab === 'qbank') renderQuestionBankListOnly();
         if (ui.role === 'admin' && ui.adminTab === 'grades') renderGradesTableBodyOnly();
         if (ui.role === 'student' && !ui.activeLessonId) renderStudentUnitsOnly();
         if (ui.role === 'student' && ui.activeLessonId && ui.lessonTab === 'lab') {
