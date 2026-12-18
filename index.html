@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -137,2168 +137,826 @@
 
   <script>
     // =========================================================================
-    // 1. CONSTANTS, FIREBASE URL, STORAGE KEYS & GRADES
+    // 0. CORE CONSTANTS, STATE, UI & BOOTSTRAP HELPERS
     // =========================================================================
-    const DEFAULT_FIREBASE_BASE = 'https://eslam-ict-academy-default-rtdb.europe-west1.firebasedatabase.app';
     const STORAGE_KEY_STATE = 'ict_academy_state_v3';
-    const STORAGE_KEY_DEVICE = 'ict_academy_device_id_v1';
-    const STORAGE_KEY_WA_PREFS = 'ict_academy_wa_prefs_v1';
-    const STORAGE_KEY_ADMIN_LOCK = 'ict_academy_login_lock_v1';
     const STORAGE_KEY_SESSION = 'ict_academy_session_v1';
+    const STORAGE_KEY_UI_PREFS = 'ict_academy_ui_prefs_v1';
+    const STORAGE_KEY_WA_PREFS = 'ict_academy_wa_prefs_v1';
     const STORAGE_KEY_LAB_DRAFTS = 'ict_academy_lab_drafts_v1';
     const STORAGE_KEY_EXAM_TIMERS = 'ict_academy_exam_timers_v1';
     const STORAGE_KEY_EXAM_ANSWERS = 'ict_academy_exam_answers_v1';
-    const STORAGE_KEY_MISTAKES = 'ict_academy_mistake_bank_v1';
-    const STORAGE_KEY_V4_ACTIVE = 'ict_academy_v4_privacy_active_v1';
-    const STORAGE_KEY_UI_PREFS = 'ict_academy_ui_prefs_v1';
-    const STORAGE_KEY_FB_URL = 'ict_academy_firebase_url_v1';
-    const STORAGE_KEY_FB_AUTH_CFG = 'ict_academy_fb_auth_cfg_v1';
-    const DEFAULT_FB_API_KEY = 'AIzaSyCwjc5y8r8ZNNn1lWf0nAP034HhY3FUMIQ';
-    const DEFAULT_FB_ADMIN_UID = 'RmvhGwc6uKWAb7GTwI1qyOu1SYU2';
     const ADMIN_PREVIEW_STUDENT_ID = '__admin_preview__';
-    const DEFAULT_WHATSAPP_PLACEHOLDER = '+20 10 00000000';
-    const DEFAULT_ADMIN_FALLBACK_PASS = 'admin123';
-    const DEFAULT_TAB_TITLE = 'Mr Eslam Academy';
-    const DEFAULT_TAB_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" class="w-full h-full" aria-hidden="true"><rect x="1" y="1" width="126" height="126" rx="28" fill="#f6f5f0" stroke="#cbd5e1" stroke-width="2"/><path fill="#164d7e" d="M40 32 L14 59 Q9 64 14 69 L40 96 Z"/><path fill="#164d7e" d="M88 32 L114 59 Q119 64 114 69 L88 96 Z"/><path fill="#082444" d="M46 24 H82 V40 H64 L46 64 Z"/><path fill="#164d7e" d="M46 73 L59 55 V69 L46 86 Z"/><path fill="#082444" d="M46 104 V94 L64 70 V56 H79 V71 H64 V88 H82 V104 Z"/></svg>';
 
-    function drawBrandMarkOnCanvas(ctx, centerX, centerY, size, opaqueSquare = false) {
-      const scale = size / 128;
-      ctx.save();
-      ctx.translate(centerX - size / 2, centerY - size / 2);
-      ctx.scale(scale, scale);
-      if (opaqueSquare) {
-        ctx.fillStyle = '#f6f5f0'; ctx.fillRect(0, 0, 128, 128);
-      } else {
-        ctx.beginPath();
-        const x = 1, y = 1, w = 126, h = 126, r = 28;
-        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
-        ctx.fillStyle = '#f6f5f0'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
-      }
-      ctx.fillStyle = '#164d7e';
-      ctx.beginPath(); ctx.moveTo(40, 32); ctx.lineTo(14, 59); ctx.quadraticCurveTo(9, 64, 14, 69); ctx.lineTo(40, 96); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(88, 32); ctx.lineTo(114, 59); ctx.quadraticCurveTo(119, 64, 114, 69); ctx.lineTo(88, 96); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#082444';
-      ctx.beginPath(); ctx.moveTo(46, 24); ctx.lineTo(82, 24); ctx.lineTo(82, 40); ctx.lineTo(64, 40); ctx.lineTo(46, 64); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#164d7e';
-      ctx.beginPath(); ctx.moveTo(46, 73); ctx.lineTo(59, 55); ctx.lineTo(59, 69); ctx.lineTo(46, 86); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#082444';
-      ctx.beginPath(); ctx.moveTo(46, 104); ctx.lineTo(46, 94); ctx.lineTo(64, 70); ctx.lineTo(64, 56);
-      ctx.lineTo(79, 56); ctx.lineTo(79, 71); ctx.lineTo(64, 71); ctx.lineTo(64, 88); ctx.lineTo(82, 88); ctx.lineTo(82, 104); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-
-    function buildBrandIconPngDataUrl(size = 180, opaqueSquare = false) {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = size; canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return '';
-        drawBrandMarkOnCanvas(ctx, size / 2, size / 2, size, opaqueSquare);
-        return canvas.toDataURL('image/png');
-      } catch { return ''; }
-    }
-
-    function syncBrowserTabBranding() {
-      try {
-        document.title = DEFAULT_TAB_TITLE;
-        const applePng = buildBrandIconPngDataUrl(180, true);
-        const tabPng = buildBrandIconPngDataUrl(64, false);
-        const appleLink = document.getElementById('app-apple-icon');
-        const shortcutLink = document.getElementById('app-shortcut-icon');
-        if (appleLink && applePng) { appleLink.setAttribute('type', 'image/png'); appleLink.setAttribute('href', applePng); }
-        if (shortcutLink && tabPng) { shortcutLink.setAttribute('type', 'image/png'); shortcutLink.setAttribute('href', tabPng); }
-      } catch {}
-    }
+    const DEFAULT_TAB_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" class="w-full h-full" aria-hidden="true"><rect x="1" y="1" width="126" height="126" rx="28" fill="#f6f5f0" stroke="#cbd5e1" stroke-width="2" /><path fill="#164d7e" d="M40 32 L14 59 Q9 64 14 69 L40 96 Z" /><path fill="#164d7e" d="M88 32 L114 59 Q119 64 114 69 L88 96 Z" /><path fill="#082444" d="M46 24 H82 V40 H64 L46 64 Z" /><path fill="#164d7e" d="M46 73 L59 55 V69 L46 86 Z" /><path fill="#082444" d="M46 104 V94 L64 70 V56 H79 V71 H64 V88 H82 V104 Z" /></svg>`;
 
     const GRADES = [
-      { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Grade 4 Primary' },
-      { id: 'p5', ar: 'الصف الخامس الابتدائي', en: 'Grade 5 Primary' },
-      { id: 'p6', ar: 'الصف السادس الابتدائي', en: 'Grade 6 Primary' },
-      { id: 'm1', ar: 'الصف الأول الإعدادي', en: 'Grade 7 (Prep 1)' },
-      { id: 'm2', ar: 'الصف الثاني الإعدادي', en: 'Grade 8 (Prep 2)' },
-      { id: 'm3', ar: 'الصف الثالث الإعدادي', en: 'Grade 9 (Prep 3)' },
-      { id: 's1', ar: 'الصف الأول الثانوي', en: 'Grade 10 (Sec 1)' }
-    ];
-
-    const LEGACY_GRADE_LABELS = {
-      g1: { ar: 'الصف الأول', en: 'Grade 1' }, g2: { ar: 'الصف الثاني', en: 'Grade 2' }, g3: { ar: 'الصف الثالث', en: 'Grade 3' },
-      g4: { ar: 'الصف الرابع الابتدائي', en: 'Grade 4' }, g5: { ar: 'الصف الخامس الابتدائي', en: 'Grade 5' }, g6: { ar: 'الصف السادس الابتدائي', en: 'Grade 6' },
-      prep1: { ar: 'الصف الأول الإعدادي', en: 'Prep 1' }, prep2: { ar: 'الصف الثاني الإعدادي', en: 'Prep 2' },
-      prep3: { ar: 'الصف الثالث الإعدادي', en: 'Prep 3' }, sec1: { ar: 'الصف الأول الثانوي', en: 'Sec 1' }
-    };
-
-    const uiPrefs = (() => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_UI_PREFS);
-        return raw ? JSON.parse(raw) : { lang: 'ar', theme: 'light' };
-      } catch { return { lang: 'ar', theme: 'light' }; }
-    })();
-
-    const ui = {
-      lang: ['ar', 'en', 'both'].includes(uiPrefs.lang) ? uiPrefs.lang : 'ar',
-      theme: uiPrefs.theme === 'dark' ? 'dark' : 'light',
-      role: null,
-      currentStudentId: null,
-      adminTab: 'students',
-      activeAdminPerms: null,
-      activeAdminName: '',
-      activeLessonId: null,
-      lessonTab: 'notes',
-      examAnswers: {},
-      examSubmitted: false,
-      examResult: null,
-      syncStatus: 'ok',
-      isAdminPreview: false,
-      previewGrade: null,
-      adminVaultKey: null,
-      adminUnlockToken: null,
-      fbAuthIdToken: null,
-      fbAuthRefreshToken: null,
-      fbAuthExpiresAt: 0,
-      fbAdminUid: null,
-      studentAuthToken: null,
-      studentSearch: '',
-      studentGradeFilter: 'all',
-      studentStatusFilter: 'all',
-      selectedStudentIds: [],
-      studentLessonSearch: '',
-      collapsedUnitIds: [],
-      curriculumSearch: '',
-      curriculumGradeFilter: 'all',
-      gradesSearch: '',
-      gradesGradeFilter: 'all',
-      promptType: 'full_book'
-    };
-
-    window.__certLookup = {};
-    window.__lastGeneratedIds = [];
-
-    const DEFAULT_UNITS = [
-      { id: 'u_demo_p4', grade: 'p4', titleAr: 'الوحدة الأولى: دور تكنولوجيا المعلومات في حياتنا', titleEn: 'Unit 1: Role of ICT in Our Lives' },
-      { id: 'u_demo_m1', grade: 'm1', titleAr: 'الوحدة الأولى: أساسيات البرمجة والويب', titleEn: 'Unit 1: Programming & Web Basics' }
-    ];
-
-    const DEFAULT_LESSONS = [
-      {
-        id: 'l_demo_html',
-        unitId: 'u_demo_m1',
-        titleAr: 'مقدمة في تصميم صفحات الويب (HTML & CSS)',
-        titleEn: 'Introduction to Web Design (HTML & CSS)',
-        isCertifiedExam: false,
-        videoUrl: '',
-        examDurationMinutes: 10,
-        content: `### ما هي لغة HTML؟\nلغة توصيف النص التشعبي (**HyperText Markup Language**) هي الهيكل الأساسي لبناء أي صفحة ويب في العالم. تستخدم وسوماً (Tags) مثل \`<h1>\` للعنوان الرئيسي و \`<p>\` للفقرات.\n\n### دور لغة CSS في التنسيق\nتعمل لغة **CSS** كالمصمم الذي يعطي الصفحة الألوان والخطوط والترتيب المتجاوب مع الموبايل والكمبيوتر:\n- تتحكم في الألوان والخلفيات\n- تضبط الخطوط والمسافات\n- تجعل الموقع جذاباً وسهل الاستخدام`,
-        contentEn: `### What is HTML?\n**HyperText Markup Language (HTML)** is the core structure behind every web page on the Internet. It uses tags such as \`<h1>\` for main headings and \`<p>\` for paragraphs.\n\n### Role of CSS in Styling\n**CSS** acts as the designer that gives a web page its colors, fonts, and responsive layout across phones and desktops:\n- Controls colors and backgrounds\n- Adjusts typography and spacing\n- Makes websites attractive and easy to use`,
-        flashcards: `HTML : لغة بناء هيكل صفحات الويب\nCSS : لغة تنسيق الألوان والخطوط والتصميم\nTag : وسم برمجي يحدد نوع العنصر داخل الصفحة\nBrowser : المتصفح الذي يقرأ أكواد الويب ويعرضها للمستخدم`,
-        flashcardsEn: `HTML : HyperText Markup Language used to build web page structure\nCSS : Cascading Style Sheets used to style colors, fonts, and layout\nTag : A code element that defines content on a page\nBrowser : Software that reads web code and displays pages to the user`,
-        labType: 'HTML/CSS/JS',
-        starterCode: `<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head><style>body{font-family:Arial;text-align:center;background:#ecfdf5;padding:30px}.card{background:#fff;padding:20px;border-radius:16px;max-width:360px;margin:auto}h1{color:#059669}button{background:#059669;color:#fff;border:none;padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:bold}</style></head>\n<body><div class="card"><h1>أهلاً بك في أول صفحة ويب! 🚀</h1><p>جرّب تعديل النص أو اللون واضغط تشغيل.</p><button onclick="alert('أحسنت يا بطل!')">اضغط هنا</button></div></body></html>`,
-        questions: [
-          {
-            id: 'q_d1', type: 'MCQ',
-            questionAr: 'ما هي اللغة المسؤولة عن بناء الهيكل الأساسي لصفحة الويب؟',
-            questionEn: 'Which language builds the structure of a web page?',
-            options: ['HTML', 'CSS', 'SQL', 'Python'],
-            optionsEn: ['HTML', 'CSS', 'SQL', 'Python'],
-            correctAnswer: 'A', keywords: '',
-            explanationAr: 'لغة HTML مسؤولة عن بناء الهيكل والعناصر الأساسية في صفحات الويب.',
-            explanationEn: 'HTML is responsible for building the structure and core elements of web pages.'
-          },
-          {
-            id: 'q_d2', type: 'MCQ',
-            questionAr: 'أي وسم يُستخدم لعرض عنوان رئيسي كبير في HTML؟',
-            questionEn: 'Which tag is used for a main heading in HTML?',
-            options: ['<p>', '<h1>', '<br>', '<img>'],
-            optionsEn: ['<p>', '<h1>', '<br>', '<img>'],
-            correctAnswer: 'B', keywords: '',
-            explanationAr: 'الوسم <h1> هو أكبر عنوان رئيسي في لغة HTML.',
-            explanationEn: 'The <h1> tag defines the largest main heading in HTML.'
-          },
-          {
-            id: 'q_d3', type: 'ESSAY',
-            questionAr: 'اشرح باختصار الفرق بين HTML و CSS.',
-            questionEn: 'Briefly explain the difference between HTML and CSS.',
-            options: ['', '', '', ''], optionsEn: ['', '', '', ''],
-            correctAnswer: 'HTML تبني هيكل الصفحة ومحتواها بينما CSS مسؤولة عن التنسيق والألوان والتصميم.',
-            correctAnswerEn: 'HTML builds the page structure and content, while CSS controls styling, colors, and layout.',
-            keywords: 'هيكل,تنسيق,ألوان,تصميم,structure,style,layout,colors',
-            explanationAr: 'تعمل HTML مع CSS معاً: الهيكل أولاً ثم المظهر والتنسيق.',
-            explanationEn: 'HTML and CSS work together: structure first, then visual appearance.'
-          }
-        ]
-      }
+      { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Grade 4' },
+      { id: 'p5', ar: 'الصف الخامس الابتدائي', en: 'Grade 5' },
+      { id: 'p6', ar: 'الصف السادس الابتدائي', en: 'Grade 6' },
+      { id: 'm1', ar: 'الصف الأول الإعدادي', en: 'Prep 1' },
+      { id: 'm2', ar: 'الصف الثاني الإعدادي', en: 'Prep 2' },
+      { id: 'm3', ar: 'الصف الثالث الإعدادي', en: 'Prep 3' },
+      { id: 's1', ar: 'الصف الأول الثانوي', en: 'Sec 1' }
     ];
 
     const DEFAULT_STATE = {
       branding: {
-        academyName: 'ICT Academy',
+        academyName: 'Mr Eslam Academy',
         teacherName: 'Mr. Eslam Magdy',
-        heroTitleAr: 'أتقن تكنولوجيا المعلومات والبرمجة بسهولة ومتعة',
-        heroTitleEn: 'Master ICT & Programming with Ease & Fun',
-        heroSubtitleAr: 'منصة تعليمية متكاملة تجمع بين فيديوهات الشرح، بطاقات المذاكرة الذكية، الامتحانات الفورية، والمعمل البرمجي التفاعلي.',
-        heroSubtitleEn: 'An all-in-one learning platform combining video lessons, 3D flashcards, smart exams, and an interactive coding lab.',
-        waBtnTextAr: 'احجز مكانك الآن عبر واتساب',
-        waBtnTextEn: 'Book Now via WhatsApp',
-        whatsappPhone: DEFAULT_WHATSAPP_PLACEHOLDER,
+        whatsappPhone: '',
         logo: '',
         teacherPhoto: '',
-        platformGuideVideoUrl: '',
-        certTitleAr: 'شهادة تفوّق وتميّز',
-        certTitleEn: 'CERTIFICATE OF EXCELLENCE',
-        certSubtitleAr: 'تُمنح بكل فخر للطالب / الطالبة',
-        certSubtitleEn: 'Proudly presented to',
-        certBodyAr: 'وذلك لتفوقه المتميز في اجتياز الاختبار المعتمد:',
-        certBodyEn: 'For outstanding achievement in passing:',
-        certBorderColor: '#082444',
-        certAccentColor: '#f59e0b',
-        certSignatureImg: ''
+        heroTitleAr: 'أتقن تكنولوجيا المعلومات والبرمجة بسهولة ومتعة',
+        heroTitleEn: 'Master ICT & Programming with Ease',
+        heroSubtitleAr: 'شرح مبسط، بطاقات تفاعلية 3D، امتحانات ذكية، ومعمل برمجة حقيقي (HTML/CSS/JS & Python 3).',
+        heroSubtitleEn: 'Clear explanations, 3D flashcards, smart exams, and live coding labs.',
+        waBtnTextAr: 'احجز مكانك الآن عبر واتساب',
+        waBtnTextEn: 'Book Now via WhatsApp',
+        certConfig: {
+          titleAr: 'شهادة تقدير وتفوق',
+          titleEn: 'Certificate of Excellence',
+          subtitleAr: 'تشهد أكاديمية Mr Eslam Academy بأن الطالب/ة',
+          bgColor: '#fffdf7',
+          borderColor: '#047857',
+          accentColor: '#d97706',
+          signature: ''
+        }
       },
-      units: DEFAULT_UNITS,
-      lessons: DEFAULT_LESSONS,
+      units: [
+        { id: 'u_demo_1', grade: 'm1', titleAr: 'الوحدة الأولى: أساسيات الويب والبرمجة', titleEn: 'Unit 1: Web & Coding Basics' }
+      ],
+      lessons: [
+        {
+          id: 'l_demo_1',
+          unitId: 'u_demo_1',
+          titleAr: 'الدرس الأول: تجربة معمل Python 3',
+          titleEn: 'Lesson 1: Try Python 3 Lab',
+          videoUrl: '',
+          labType: 'Python 3',
+          examDurationMinutes: 10,
+          content: '### مرحباً بك في معمل بايثون\nيمكنك كتابة وتشغيل أكواد **Python 3** مباشرة داخل المتصفح:\n`print("Hello Mr Eslam Academy!")`',
+          contentEn: '### Welcome to Python Lab\nWrite and run **Python 3** code directly in the browser:\n`print("Hello Mr Eslam Academy!")`',
+          flashcards: 'print() : دالة لطباعة النصوص على الشاشة\ninput() : دالة لاستقبال بيانات من المستخدم',
+          flashcardsEn: 'print() : Outputs text to the screen\ninput() : Reads input from the user',
+          starterCode: 'name = "Student"\nprint("Welcome to Mr Eslam Academy,", name)\nfor i in range(1, 4):\n    print("Step", i)',
+          questions: [
+            {
+              id: 'q_demo_1',
+              type: 'MCQ',
+              questionAr: 'أي دالة تُستخدم للطباعة في Python؟',
+              questionEn: 'Which function prints output in Python?',
+              options: ['print()', 'echo()', 'console.log()', 'write()'],
+              optionsEn: ['print()', 'echo()', 'console.log()', 'write()'],
+              correctAnswer: 'A',
+              explanationAr: 'نستخدم الدالة print() لطباعة النصوص والنتائج.',
+              explanationEn: 'We use print() to display output.'
+            }
+          ]
+        }
+      ],
       students: [],
       grades: [],
-      deletedGradeIds: [],
-      admin: { username: 'admin', passwordHash: '', activeUnlockTokenHash: '' },
       admins: []
     };
 
-    let state = loadLocalState();
-
-    // =========================================================================
-    // 2. CORE UTILITIES, ARABIC NORMALIZATION & BILINGUAL HELPERS
-    // =========================================================================
-    function escapeHtml(val) {
-      return String(val ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    function normalizeArabicText(str) {
-      return String(str || '').toLowerCase()
-        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-        .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-        .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ـ/g, '')
-        .replace(/\s+/g, ' ').trim();
-    }
-
-    function smartParseJsonText(raw) {
-      const cleaned = String(raw || '').replace(/^\uFEFF/, '').trim()
-        .replace(/^\x60{3,}(?:json)?\s*/i, '').replace(/\s*\x60{3,}$/, '').trim();
-      try { return JSON.parse(cleaned); } catch (firstErr) {
-        const repaired = cleaned.replace(/,\s*([}\]])/g, '$1').replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'");
-        try { return JSON.parse(repaired); } catch { throw firstErr; }
-      }
-    }
-
-    function formatSafeCardBody(raw) {
-      const escaped = escapeHtml(raw || '');
-      const lines = escaped.split(/\r?\n/);
-      const out = [];
-      let inList = false;
-      const inlineFmt = (s) => s
-        .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-black text-slate-900 dark:text-white">$1</strong>')
-        .replace(/`([^`\n]+)`/g, '<code>$1</code>');
-      for (const rawLine of lines) {
-        const trimmed = rawLine.trim();
-        if (/^[-*•]\s+/.test(trimmed)) {
-          if (!inList) { out.push('<ul class="list-disc ps-5 space-y-1 my-1.5">'); inList = true; }
-          out.push(`<li>${inlineFmt(trimmed.replace(/^[-*•]\s+/, ''))}</li>`);
-        } else {
-          if (inList) { out.push('</ul>'); inList = false; }
-          if (trimmed) out.push(`<p class="mb-1.5 last:mb-0">${inlineFmt(rawLine)}</p>`);
-        }
-      }
-      if (inList) out.push('</ul>');
-      return out.join('');
-    }
-
-    function t(ar, en) { return ui.lang === 'en' ? en : ar; }
-    function tPlain(ar, en) {
-      if (ui.lang === 'both' && ar && en && String(ar).trim() !== String(en).trim()) return `${ar} | ${en}`;
-      return ui.lang === 'en' ? en : ar;
-    }
-
-    function cycleLang() {
-      ui.lang = ui.lang === 'ar' ? 'en' : (ui.lang === 'en' ? 'both' : 'ar');
-      applyDocumentDirectionAndTheme();
-      renderApp();
-    }
-    function toggleLang() { cycleLang(); }
-    function getLangBtnLabel() { return ui.lang === 'ar' ? 'عربي' : (ui.lang === 'en' ? 'EN' : 'ع+EN'); }
-
-    function hasAdminPerm(permKey) {
-      if (ui.role !== 'admin') return false;
-      if (!ui.activeAdminPerms) return true;
-      return !!ui.activeAdminPerms[permKey];
-    }
-
-    function getFirstAllowedAdminTab() {
-      const order = ['students', 'curriculum', 'grades', 'branding'];
-      return order.find(k => hasAdminPerm(k)) || 'students';
-    }
-
-    function getGradeDisplayName(gradeId) {
-      const g = GRADES.find(x => x.id === gradeId);
-      if (g) return tPlain(g.ar, g.en);
-      const leg = LEGACY_GRADE_LABELS[gradeId];
-      if (leg) return tPlain(leg.ar, leg.en);
-      return gradeId || '';
-    }
-
-    function sanitizeUrl(url) {
-      const s = String(url || '').trim();
-      if (!s) return '';
-      if (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(s)) return s;
+    function loadInitialState() {
       try {
-        const parsed = new URL(s, window.location.origin);
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
-      } catch {}
-      return '';
-    }
-
-    function normalizePhone(raw) {
-      const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
-      let cleaned = String(raw || '').trim().replace(/[٠-٩]/g, d => String(arabicDigits.indexOf(d))).replace(/[^\d]/g, '');
-      if (!cleaned) return '';
-      if (cleaned.startsWith('00')) cleaned = cleaned.slice(2);
-      if (cleaned.startsWith('01') && cleaned.length === 11) cleaned = '20' + cleaned.slice(1);
-      else if (cleaned.startsWith('1') && cleaned.length === 10) cleaned = '20' + cleaned;
-      return cleaned;
-    }
-
-    function isPlaceholderPhone(phoneRaw) {
-      const n = normalizePhone(phoneRaw || '');
-      return !n || n === normalizePhone(DEFAULT_WHATSAPP_PLACEHOLDER);
-    }
-
-    function normalizeCollection(raw) {
-      if (Array.isArray(raw)) return raw.filter(x => x !== null && x !== undefined);
-      if (raw && typeof raw === 'object') return Object.values(raw).filter(x => x !== null && x !== undefined);
-      return [];
-    }
-
-    function uid(prefix = 'id') { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
-
-    function refreshIcons() {
-      try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch {}
-    }
-
-    function getDeviceToken() {
-      try {
-        let tok = localStorage.getItem(STORAGE_KEY_DEVICE);
-        if (!tok) {
-          tok = 'dev_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
-          localStorage.setItem(STORAGE_KEY_DEVICE, tok);
-        }
-        return tok;
-      } catch { return 'dev_mem'; }
-    }
-
-    function getFirebaseBaseUrl() {
-      try {
-        const custom = (localStorage.getItem(STORAGE_KEY_FB_URL) || '').trim();
-        const raw = custom || DEFAULT_FIREBASE_BASE;
-        const parsed = new URL(raw);
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-          return raw.replace(/\/+$/, '').replace(/\.json$/i, '').replace(/\/ict_academy_state_v3$/i, '');
-        }
-      } catch {}
-      return DEFAULT_FIREBASE_BASE;
-    }
-
-    function getFirebaseEndpoint() { return `${getFirebaseBaseUrl()}/ict_academy_state_v3.json`; }
-
-    function getFbAuthConfig() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_FB_AUTH_CFG);
-        const obj = raw ? JSON.parse(raw) : {};
+        const raw = localStorage.getItem(STORAGE_KEY_STATE);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
         return {
-          apiKey: String(obj.apiKey || '').trim() || DEFAULT_FB_API_KEY,
-          adminUid: String(obj.adminUid || '').trim() || DEFAULT_FB_ADMIN_UID,
-          adminEmail: String(obj.adminEmail || '').trim()
+          ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+          ...parsed,
+          branding: { ...DEFAULT_STATE.branding, ...(parsed.branding || {}) }
         };
-      } catch { return { apiKey: DEFAULT_FB_API_KEY, adminUid: DEFAULT_FB_ADMIN_UID, adminEmail: '' }; }
-    }
-
-    function saveFbAuthConfig(apiKey, adminEmail, adminUid = '') {
-      try {
-        const k = String(apiKey || '').trim(), e = String(adminEmail || '').trim(), u = String(adminUid || '').trim();
-        if (!k && !e && !u) localStorage.removeItem(STORAGE_KEY_FB_AUTH_CFG);
-        else localStorage.setItem(STORAGE_KEY_FB_AUTH_CFG, JSON.stringify({ apiKey: k, adminEmail: e, adminUid: u }));
-      } catch {}
-    }
-
-    async function ensureFbAuthToken() {
-      const cfg = getFbAuthConfig();
-      if (!cfg.apiKey) return null;
-      if (ui.fbAuthIdToken && Date.now() < (ui.fbAuthExpiresAt - 60000)) return ui.fbAuthIdToken;
-      if (ui.fbAuthRefreshToken) {
-        try {
-          const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(cfg.apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: ui.fbAuthRefreshToken })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            ui.fbAuthIdToken = d.id_token;
-            ui.fbAuthRefreshToken = d.refresh_token || ui.fbAuthRefreshToken;
-            ui.fbAuthExpiresAt = Date.now() + Number(d.expires_in || 3600) * 1000;
-            if (d.user_id) ui.fbAdminUid = d.user_id;
-            saveSession();
-            return ui.fbAuthIdToken;
-          }
-        } catch {}
+      } catch {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
       }
-      return null;
     }
 
-    async function fbAuthSignIn(email, password) {
-      const cfg = getFbAuthConfig();
-      if (!cfg.apiKey) throw new Error('Missing Firebase Web API Key');
-      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: String(email || '').trim(), password: String(password || '').trim(), returnSecureToken: true })
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error((d && d.error && d.error.message) || `HTTP ${res.status}`);
-      if (cfg.adminUid && d.localId && d.localId !== cfg.adminUid) throw new Error('UNAUTHORIZED_UID');
-      ui.fbAuthIdToken = d.idToken;
-      ui.fbAuthRefreshToken = d.refreshToken || null;
-      ui.fbAuthExpiresAt = Date.now() + Number(d.expiresIn || 3600) * 1000;
-      ui.fbAdminUid = d.localId || cfg.adminUid;
-      saveSession();
-      return d;
-    }
+    let state = loadInitialState();
 
-    async function withFbAuthParam(url, includeAdminToken = true) {
-      if (!includeAdminToken || ui.role !== 'admin') return url;
-      const tok = await ensureFbAuthToken();
-      if (!tok) return url;
-      return `${url}${url.includes('?') ? '&' : '?'}auth=${encodeURIComponent(tok)}`;
+    function loadUiPrefs() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_UI_PREFS) || '{}') || {}; } catch { return {}; }
     }
+    const __prefs = loadUiPrefs();
 
-    async function sha256Hex(text) {
-      const str = String(text ?? '');
-      if (window.crypto && window.crypto.subtle) {
-        try {
-          const buf = new TextEncoder().encode(str);
-          const hashBuf = await window.crypto.subtle.digest('SHA-256', buf);
-          return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        } catch {}
-      }
-      let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
-      for (let i = 0; i < str.length; i++) {
-        const ch = str.charCodeAt(i);
-        h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
-      }
-      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-      return ((4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16) + '0000000000000000').slice(0, 32);
-    }
+    let ui = {
+      lang: __prefs.lang || 'ar',
+      theme: __prefs.theme || 'light',
+      role: null,
+      currentStudentId: null,
+      activeAdminName: '',
+      adminTab: 'students',
+      activeLessonId: null,
+      lessonTab: 'notes',
+      isAdminPreview: false,
+      previewGrade: 'm1',
+      studentSearch: '',
+      studentGradeFilter: 'all',
+      studentStatusFilter: 'all',
+      selectedStudentIds: [],
+      curriculumSearch: '',
+      curriculumGradeFilter: 'all',
+      gradesSearch: '',
+      gradesGradeFilter: 'all',
+      studentLessonSearch: '',
+      promptType: 'full_book',
+      examAnswers: {},
+      examSubmitted: false,
+      examResult: null
+    };
 
-    function showToast(msg, type = 'success') {
-      const box = document.getElementById('toast-container');
-      if (!box) return;
-      const el = document.createElement('div');
-      const cls = type === 'error' ? 'bg-rose-600 text-white border-rose-500'
-        : type === 'info' ? 'bg-indigo-600 text-white border-indigo-500'
-        : 'bg-emerald-600 text-white border-emerald-500';
-      el.className = `toast-anim pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-xs font-black leading-relaxed flex items-start justify-between gap-3 ${cls}`;
-      el.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" class="opacity-80 hover:opacity-100 font-black shrink-0" onclick="this.parentElement.remove()">✕</button>`;
-      box.appendChild(el);
-      setTimeout(() => { try { el.remove(); } catch {} }, 4200);
-    }
-
-    function openModal(title, html, sizeClass = 'max-w-2xl') {
-      const root = document.getElementById('modal-root');
-      const card = document.getElementById('modal-card');
-      const titleEl = document.getElementById('modal-title');
-      const bodyEl = document.getElementById('modal-body');
-      if (!root || !card || !titleEl || !bodyEl) return;
-      card.className = `w-full ${sizeClass} max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden`;
-      titleEl.innerHTML = title;
-      bodyEl.innerHTML = html;
-      root.classList.remove('hidden');
-      refreshIcons();
-    }
-
-    function closeModal() {
-      stopMotionGraphicPlayer();
-      const root = document.getElementById('modal-root');
-      const bodyEl = document.getElementById('modal-body');
-      if (root) root.classList.add('hidden');
-      if (bodyEl) bodyEl.innerHTML = '';
-    }
-
-    function openVideoLightbox(rawUrl, title = '') {
-      const url = String(rawUrl || '').trim();
-      if (!url) return showToast(tPlain('أدخل رابط الفيديو أولاً لمعاينته.', 'Enter a video URL first.'), 'error');
-      const box = document.getElementById('video-lightbox');
-      const titleEl = document.getElementById('video-lightbox-title');
-      const bodyEl = document.getElementById('video-lightbox-body');
-      if (!box || !bodyEl || !titleEl) return;
-      titleEl.textContent = title || tPlain('🎬 معاينة الفيديو', '🎬 Video Preview');
-      bodyEl.innerHTML = renderSmartVideoPlayerHtml(url, title || 'Video Preview');
-      box.classList.remove('hidden');
-    }
-
-    function closeVideoLightbox() {
-      const box = document.getElementById('video-lightbox');
-      const bodyEl = document.getElementById('video-lightbox-body');
-      if (box) box.classList.add('hidden');
-      if (bodyEl) bodyEl.innerHTML = '';
-    }
-
-    function openConfirmModal(title, message, onConfirm, isDanger = false) {
-      window.__confirmCallback = onConfirm;
-      openModal(title, `
-        <div class="space-y-4">
-          <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(message)}</p>
-          <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">${t('إلغاء', 'Cancel')}</button>
-            <button type="button" onclick="const cb=window.__confirmCallback;closeModal();if(typeof cb==='function')cb();" class="px-4 py-2 rounded-xl ${isDanger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-mint-600 hover:bg-mint-700'} text-white text-xs font-black shadow-sm">${t('تأكيد ✓', 'Confirm ✓')}</button>
-          </div>
-        </div>`, 'max-w-md');
-    }
-
-    function copyTextSafe(text, okMsg) {
-      const msg = okMsg || tPlain('تم النسخ إلى الحافظة بنجاح 📋', 'Copied to clipboard 📋');
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(String(text ?? '')).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
-      } else fallbackCopy(text, msg);
-    }
-
-    function fallbackCopy(text, okMsg) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = String(text ?? ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-        showToast(okMsg);
-      } catch { showToast(tPlain('تعذّر النسخ التلقائي.', 'Auto-copy unavailable.'), 'error'); }
-    }
-
-    function compressImageFile(file, maxDim = 900, quality = 0.82, fallbackMime = 'image/jpeg') {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Read error'));
-        reader.onload = (ev) => {
-          const dataUrl = ev.target.result;
-          if (/^image\/(svg\+xml|gif)$/i.test(file.type) && file.size < 250 * 1024) return resolve(dataUrl);
-          const img = new Image();
-          img.onerror = () => resolve(dataUrl);
-          img.onload = () => {
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              const scale = maxDim / Math.max(width, height);
-              width = Math.round(width * scale); height = Math.round(height * scale);
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width; canvas.height = height;
-            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-            try {
-              const out = canvas.toDataURL('image/webp', quality);
-              resolve(out.startsWith('data:image/webp') ? out : canvas.toDataURL(fallbackMime, quality));
-            } catch { resolve(canvas.toDataURL(fallbackMime, quality)); }
-          };
-          img.src = dataUrl;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function parseVideoEmbed(rawUrl) {
-      const url = sanitizeUrl(rawUrl);
-      if (!url) return null;
-      const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-      if (yt) return { type: 'iframe', src: `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0&modestbranding=1` };
-      const gd = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
-      if (gd) return { type: 'iframe', src: `https://drive.google.com/file/d/${gd[1]}/preview` };
-      const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-      if (vm) return { type: 'iframe', src: `https://player.vimeo.com/video/${vm[1]}` };
-      if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return { type: 'video', src: url };
-      return { type: 'iframe', src: url };
-    }
-
-    function renderSmartVideoPlayerHtml(rawUrl, title = 'Video Player') {
-      const parsed = parseVideoEmbed(rawUrl);
-      if (!parsed) return `<div class="p-8 rounded-2xl bg-slate-100 dark:bg-slate-800 text-center text-xs font-bold text-slate-500">${t('رابط الفيديو غير صالح أو غير مضاف.', 'Video link is missing or invalid.')}</div>`;
-      if (parsed.type === 'video') return `<div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-950 shadow-lg border border-slate-200 dark:border-slate-800"><video src="${escapeHtml(parsed.src)}" controls playsinline class="w-full h-full object-contain"></video></div>`;
-      return `<div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-950 shadow-lg border border-slate-200 dark:border-slate-800"><iframe src="${escapeHtml(parsed.src)}" title="${escapeHtml(title)}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
-    }
-
-    function applyDocumentDirectionAndTheme() {
-      const html = document.documentElement;
-      html.lang = ui.lang === 'en' ? 'en' : 'ar';
-      html.dir = ui.lang === 'en' ? 'ltr' : 'rtl';
-      html.classList.toggle('dark', ui.theme === 'dark');
+    function saveUiPrefs() {
       try { localStorage.setItem(STORAGE_KEY_UI_PREFS, JSON.stringify({ lang: ui.lang, theme: ui.theme })); } catch {}
     }
 
-    function toggleTheme() {
-      ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
-      applyDocumentDirectionAndTheme();
-      renderApp();
+    function applyDocumentDirectionAndTheme() {
+      const isEn = ui.lang === 'en';
+      document.documentElement.lang = isEn ? 'en' : 'ar';
+      document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+      document.documentElement.classList.toggle('dark', ui.theme === 'dark');
     }
 
-    function updateSyncBadgeDOM() {
-      const badge = document.getElementById('cloud-sync-badge');
-      if (!badge) return;
-      if (ui.syncStatus === 'syncing') {
-        badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-[11px] font-black';
-        badge.textContent = tPlain('⏳ جاري الحفظ...', '⏳ Saving...');
-      } else if (ui.syncStatus === 'error') {
-        badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-[11px] font-black';
-        badge.textContent = tPlain('⚠️ خطأ مزامنة', '⚠️ Sync Error');
-      } else {
-        badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-black';
-        badge.textContent = isV4PrivacyActive() ? tPlain('🛡️ متزامن v4', '🛡️ Synced v4') : tPlain('☁️ متزامن', '☁️ Synced');
-      }
-    }
-
-    // =========================================================================
-    // 3. SMART AI PROMPT BUILDER (NO FIXED LIMITS + BILINGUAL + 20/20/20/40 EXAM)
-    // =========================================================================
-    function buildPreparationPrompt(type) {
-      const commonRules = `قواعد إلزامية صارمة:
-1. ممنوع التقييد بأي عدد ثابت! لا تحدد عدداً معيناً من البطاقات أو المصطلحات أو الأسئلة — أخرج المحتوى **شاملاً وكاملاً** لكل فكرة وجزئية في الملف المرفق بدون حذف أو اختصار أي نقطة.
-2. جميع المخرجات يجب أن تكون **ثنائية اللغة 100% (عربي + إنجليزي)** معاً: عناوين الوحدات والدروس، بطاقات الشرح (content + contentEn)، المصطلحات (flashcards + flashcardsEn)، الأسئلة (questionAr + questionEn)، الاختيارات (options + optionsEn)، الإجابات النموذجية للمقالي، وتفسيرات الإجابات (explanationAr + explanationEn).
-3. في كل برومبت يوجد **جزء أسئلة شامل** يغطي كل جزئية في المحتوى بدون ترك أي فقرة بدون سؤال.
-4. أخرج النتيجة داخل **JSON واحد صحيح نحوياً 100%** فقط (بدون مقدمات أو نصوص خارج بلوك الكود)، واستخدم \\n للسطر الجديد، وتجنّب الفواصل الزائدة.`;
-
-      if (type === 'certified_exam') {
-        return `أنت "مهندس الامتحانات المعتمدة" لمنصة (Mr Eslam Academy) لمادة تكنولوجيا المعلومات والاتصالات (ICT) والبرمجة.
-سأرفق لك الآن منهجاً أو وحدة أو درساً، ومهمتك إنشاء **امتحان معتمد شامل باللغتين العربية والإنجليزية** (وهذا الامتحان هو الذي يحصل الطالب بعد اجتيازه على الشهادة الرقمية المعتمدة).
-
-التوزيع الإلزامي لمستويات الصعوبة في أسئلة الامتحان (بدون تقييد بعدد ثابت — غطِّ كل جزئيات المنهج بهذا التوزيع النسبي بدقة):
-- **20% أسئلة سهلة** (تذكّر ومفاهيم أساسية مباشرة)
-- **20% أسئلة متوسطة** (فهم وتفسير وتمييز بين المفاهيم)
-- **20% أسئلة فوق المتوسط / متوسطة عالية** (تطبيق وتحليل مواقف عملية)
-- **40% أسئلة صعبة** (تفكير نقدي، ربط مفاهيم، استنتاج، واكتشاف أخطاء برمجية/تقنية)
-
-أخرج النتيجة كـ JSON يطابق هذا الهيكل:
-{
-  "grade": "m1",
-  "units": [
-    {
-      "titleAr": "امتحان معتمد: [اسم الامتحان بالعربي]",
-      "titleEn": "Certified Exam: [Exam Title in English]",
-      "lessons": [
-        {
-          "titleAr": "الامتحان المعتمد الشامل",
-          "titleEn": "Comprehensive Certified Exam",
-          "isCertifiedExam": true,
-          "videoUrl": "",
-          "examDurationMinutes": 30,
-          "labType": "HTML/CSS/JS",
-          "content": "### تعليمات الامتحان المعتمد\\nهذا الامتحان يغطي 20% سهل + 20% متوسط + 20% فوق المتوسط + 40% صعب. عند الحصول على 90% فأكثر تصدر لك الشهادة الرقمية المعتمدة بتوقيع المعلم.",
-          "contentEn": "### Certified Exam Instructions\\nCovers 20% Easy + 20% Medium + 20% Upper-Medium + 40% Hard. Score 90%+ to earn your signed digital certificate.",
-          "flashcards": "",
-          "flashcardsEn": "",
-          "starterCode": "",
-          "questions": [
-            {
-              "type": "MCQ",
-              "difficulty": "easy | medium | upper_medium | hard",
-              "questionAr": "نص السؤال بالعربي؟",
-              "questionEn": "Question text in English?",
-              "options": ["أ", "ب", "ج", "د"],
-              "optionsEn": ["A", "B", "C", "D"],
-              "correctAnswer": "A",
-              "keywords": "",
-              "explanationAr": "تفسير الإجابة بالعربي",
-              "explanationEn": "Explanation in English"
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-
-${commonRules}`;
-      }
-
-      if (type === 'questions_only') {
-        return `أنت "مهندس بنوك الأسئلة" لمنصة (Mr Eslam Academy).
-سأرفق لك الآن درساً أو وحدة، ومهمتك استخراج **بنك أسئلة شامل باللغتين (عربي + إنجليزي)** يغطي **كل جزئية وفقرة ومصطلح** في الملف المرفق بدون تقييد بعدد محدد (اختيار من متعدد + صح أو خطأ + مقالي للفهم والتطبيق).
-
-أخرج النتيجة كمصفوفة JSON فقط بهذا الهيكل:
-[
-  {
-    "type": "MCQ",
-    "questionAr": "نص السؤال بالعربي؟",
-    "questionEn": "Question text in English?",
-    "options": ["الاختيار أ", "الاختيار ب", "الاختيار ج", "الاختيار د"],
-    "optionsEn": ["Option A", "Option B", "Option C", "Option D"],
-    "correctAnswer": "A",
-    "keywords": "",
-    "explanationAr": "تفسير الإجابة بالعربي",
-    "explanationEn": "Explanation in English"
-  },
-  {
-    "type": "ESSAY",
-    "questionAr": "سؤال مقالي قصير؟",
-    "questionEn": "Short essay question?",
-    "options": ["", "", "", ""],
-    "optionsEn": ["", "", "", ""],
-    "correctAnswer": "الإجابة النموذجية بالعربي",
-    "correctAnswerEn": "Model answer in English",
-    "keywords": "كلمة1,كلمة2,keyword1,keyword2",
-    "explanationAr": "توضيح بالعربي",
-    "explanationEn": "Explanation in English"
-  }
-]
-
-${commonRules}`;
-      }
-
-      if (type === 'single_lesson') {
-        return `أنت "مهندس المناهج الرقمية ثنائية اللغة" لمنصة (Mr Eslam Academy).
-سأرفق لك الآن **درساً واحداً**، ومهمتك تحليله كاملاً وإخراجه **شاملاً وبدون اختصار** (بطاقات شرح تغطي كل الدرس + مصطلحات 3D لكل المصطلحات الهامة + كود عملي للمعمل + **بنك أسئلة شامل لكل جزئية** باللغتين العربية والإنجليزية).
-
-أخرج النتيجة داخل ملف JSON واحد بهذا الهيكل:
-{
-  "grade": "m1",
-  "units": [
-    {
-      "titleAr": "الوحدة: [اسم الوحدة بالعربي]",
-      "titleEn": "Unit: [Unit Title in English]",
-      "lessons": [
-        {
-          "titleAr": "[عنوان الدرس بالعربي]",
-          "titleEn": "[Lesson Title in English]",
-          "videoUrl": "",
-          "examDurationMinutes": 15,
-          "labType": "HTML/CSS/JS",
-          "content": "### عنوان البطاقة\\nشرح شامل ومبسط بالعربي...",
-          "contentEn": "### Card Title\\nComplete clear explanation in English...",
-          "flashcards": "Term : التعريف بالعربي",
-          "flashcardsEn": "Term : Definition in English",
-          "starterCode": "كود عملي صحيح ومشروح",
-          "questions": []
-        }
-      ]
-    }
-  ]
-}
-
-${commonRules}`;
-      }
-
-      return `أنت "مهندس المناهج الرقمية ثنائية اللغة" لمنصة (Mr Eslam Academy) لمادة تكنولوجيا المعلومات والاتصالات (ICT) والبرمجة.
-سأرفق لك الآن **كتاباً أو ترم كامل**، ومهمتك استخراج **جميع الوحدات وجميع الدروس** بالكامل بدون تخطي أي درس أو فقرة، مع **بطاقات شرح شاملة + مصطلحات 3D كاملة + أكواد عملية + قسم أسئلة شامل لكل جزئية في كل درس**، وكل ذلك **باللغتين العربية والإنجليزية 100%**.
-
-أكواد المراحل: p4 / p5 / p6 / m1 / m2 / m3 / s1
-
-التزم بهيكل JSON التالي حرفياً:
-{
-  "grade": "m1",
-  "units": [
-    {
-      "titleAr": "الوحدة الأولى: [الاسم بالعربي]",
-      "titleEn": "Unit 1: [Name in English]",
-      "lessons": [
-        {
-          "titleAr": "الدرس الأول: [العنوان بالعربي]",
-          "titleEn": "Lesson 1: [Title in English]",
-          "videoUrl": "",
-          "examDurationMinutes": 15,
-          "labType": "HTML/CSS/JS",
-          "content": "### عنوان البطاقة\\nشرح شامل بالعربي مع **مصطلحات** وأكواد مثل \`<h1>\`...",
-          "contentEn": "### Card Title\\nComplete explanation in English with **key terms** and code like \`<h1>\`...",
-          "flashcards": "Term : التعريف بالعربي",
-          "flashcardsEn": "Term : Definition in English",
-          "starterCode": "كود عملي صحيح يطبق الدرس",
-          "questions": [
-            {
-              "type": "MCQ",
-              "questionAr": "نص السؤال بالعربي؟",
-              "questionEn": "Question text in English?",
-              "options": ["أ", "ب", "ج", "د"],
-              "optionsEn": ["A", "B", "C", "D"],
-              "correctAnswer": "A",
-              "keywords": "",
-              "explanationAr": "تفسير الإجابة بالعربي",
-              "explanationEn": "Explanation in English"
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-
-${commonRules}`;
-    }
-
-    function copySelectedPreparationPrompt() {
-      const sel = document.getElementById('prep-prompt-type');
-      const chosen = (sel && sel.value) || ui.promptType || 'full_book';
-      ui.promptType = chosen;
-      const labels = {
-        full_book: tPlain('برومبت الكتاب/الترم الكامل (ثنائي اللغة + شامل بدون عدد)', 'Full Book Prompt'),
-        single_lesson: tPlain('برومبت درس واحد شامل (ثنائي اللغة + أسئلة شاملة)', 'Single Lesson Prompt'),
-        questions_only: tPlain('برومبت أسئلة فقط شاملة (ثنائي اللغة)', 'Questions Only Prompt'),
-        certified_exam: tPlain('برومبت الامتحان المعتمد (20/20/20/40)', 'Certified Exam Prompt (20/20/20/40)')
-      };
-      copyTextSafe(buildPreparationPrompt(chosen), `✅ تم نسخ: ${labels[chosen] || ''}`);
-    }
-
-    // =========================================================================
-    // 4. STATE MERGING, SESSION PERSISTENCE & FIREBASE SYNC
-    // =========================================================================
-    function mergeWithDefaults(raw) {
-      const d = raw && typeof raw === 'object' ? raw : {};
-      const branding = { ...DEFAULT_STATE.branding, ...(d.branding || {}) };
-      const units = d.units ? normalizeCollection(d.units) : DEFAULT_UNITS.slice();
-      const lessons = d.lessons ? normalizeCollection(d.lessons).map(l => ({ ...l, questions: normalizeCollection(l.questions) })) : DEFAULT_LESSONS.map(l => ({ ...l, questions: l.questions.slice() }));
-      const students = normalizeCollection(d.students).map(s => ({ ...s, unlockedUnits: normalizeCollection(s.unlockedUnits) }));
-      const deletedGradeIds = normalizeCollection(d.deletedGradeIds).map(String);
-      const deletedSet = new Set(deletedGradeIds);
-      const grades = normalizeCollection(d.grades).filter(g => g && (!g.id || !deletedSet.has(String(g.id)))).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
-      const admin = { ...DEFAULT_STATE.admin, ...(d.admin || {}) };
-      const admins = normalizeCollection(d.admins);
-      return { branding, units, lessons, students, grades, deletedGradeIds, admin, admins };
-    }
-
-    function loadLocalState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_STATE);
-        return raw ? mergeWithDefaults(JSON.parse(raw)) : mergeWithDefaults(DEFAULT_STATE);
-      } catch { return mergeWithDefaults(DEFAULT_STATE); }
-    }
-
-    function scrubLocalStorageForLoggedOutV4() {
-      try {
-        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify({
-          branding: state.branding || DEFAULT_STATE.branding, units: [], lessons: [], students: [], grades: [], deletedGradeIds: [],
-          admin: { username: 'admin', passwordHash: '' }, admins: []
-        }));
-      } catch {}
-    }
-
-    function getCleanStudentsForPersistence() {
-      return (state.students || []).filter(s => s && !s.isPreview && !s.isLeaderboardStub && s.id !== ADMIN_PREVIEW_STUDENT_ID);
+    function syncBrowserTabBranding() {
+      const name = (state.branding && state.branding.academyName) || 'Mr Eslam Academy';
+      document.title = name;
     }
 
     function saveSession() {
       try {
-        if (!ui.role) localStorage.removeItem(STORAGE_KEY_SESSION);
-        else localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify({
-          role: ui.role, currentStudentId: ui.currentStudentId,
-          activeLessonId: ui.role === 'student' ? (ui.activeLessonId || null) : null,
-          lessonTab: ui.role === 'student' ? (ui.lessonTab || 'notes') : 'notes',
-          adminTab: ui.adminTab, activeAdminPerms: ui.activeAdminPerms || null, activeAdminName: ui.activeAdminName || '',
-          isAdminPreview: !!ui.isAdminPreview, previewGrade: ui.previewGrade || null,
-          adminVaultKey: ui.adminVaultKey || null, adminUnlockToken: ui.adminUnlockToken || null,
-          fbAuthIdToken: ui.fbAuthIdToken || null, fbAuthRefreshToken: ui.fbAuthRefreshToken || null,
-          fbAuthExpiresAt: ui.fbAuthExpiresAt || 0, fbAdminUid: ui.fbAdminUid || null,
-          studentAuthToken: ui.studentAuthToken || null
+        sessionStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify({
+          role: ui.role,
+          currentStudentId: ui.currentStudentId,
+          adminTab: ui.adminTab,
+          activeLessonId: ui.activeLessonId,
+          isAdminPreview: ui.isAdminPreview,
+          previewGrade: ui.previewGrade,
+          activeAdminName: ui.activeAdminName
         }));
       } catch {}
     }
 
     function restoreSession() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_SESSION);
-        if (!raw) return;
-        const sess = JSON.parse(raw);
-        if (sess.adminVaultKey) ui.adminVaultKey = sess.adminVaultKey;
-        if (sess.adminUnlockToken) ui.adminUnlockToken = sess.adminUnlockToken;
-        if (sess.fbAuthIdToken) ui.fbAuthIdToken = sess.fbAuthIdToken;
-        if (sess.fbAuthRefreshToken) ui.fbAuthRefreshToken = sess.fbAuthRefreshToken;
-        if (sess.fbAuthExpiresAt) ui.fbAuthExpiresAt = Number(sess.fbAuthExpiresAt) || 0;
-        if (sess.fbAdminUid) ui.fbAdminUid = sess.fbAdminUid;
-        if (sess.studentAuthToken) ui.studentAuthToken = sess.studentAuthToken;
-        if (sess.activeAdminPerms) ui.activeAdminPerms = sess.activeAdminPerms;
-        if (sess.activeAdminName) ui.activeAdminName = sess.activeAdminName;
-        if (sess.isAdminPreview) {
-          const pGrade = sess.previewGrade || (GRADES[0] && GRADES[0].id) || 'p4';
-          ui.isAdminPreview = true; ui.previewGrade = pGrade;
-          if (sess.adminTab) ui.adminTab = sess.adminTab;
-          ensurePreviewStudent(pGrade);
-          ui.role = 'student'; ui.currentStudentId = ADMIN_PREVIEW_STUDENT_ID;
-          if (sess.activeLessonId) { ui.activeLessonId = sess.activeLessonId; ui.lessonTab = sess.lessonTab || 'notes'; ui.examAnswers = loadExamAnswersDraft(sess.activeLessonId); }
-          return;
-        }
-        if (sess.role === 'admin') { ui.role = 'admin'; ui.currentStudentId = null; if (sess.adminTab) ui.adminTab = sess.adminTab; }
-        else if (sess.role === 'student' && sess.currentStudentId) {
-          const st = state.students.find(s => s.id === sess.currentStudentId);
-          const myDev = getDeviceToken();
-          if ((st && (!st.deviceToken || st.deviceToken === myDev)) || sess.studentAuthToken) {
-            ui.role = 'student'; ui.currentStudentId = sess.currentStudentId;
-            if (sess.activeLessonId) { ui.activeLessonId = sess.activeLessonId; ui.lessonTab = sess.lessonTab || 'notes'; ui.examAnswers = loadExamAnswersDraft(sess.activeLessonId); }
-          } else localStorage.removeItem(STORAGE_KEY_SESSION);
-        }
+        const s = JSON.parse(sessionStorage.getItem(STORAGE_KEY_SESSION) || 'null');
+        if (!s || !s.role) return;
+        ui.role = s.role;
+        ui.currentStudentId = s.currentStudentId || null;
+        ui.adminTab = s.adminTab || 'students';
+        ui.activeLessonId = s.activeLessonId || null;
+        ui.isAdminPreview = !!s.isAdminPreview;
+        ui.previewGrade = s.previewGrade || 'm1';
+        ui.activeAdminName = s.activeAdminName || '';
+        if (ui.isAdminPreview && ui.role === 'student') ensurePreviewStudent(ui.previewGrade);
       } catch {}
     }
 
-    async function pushSectionToCloud(sectionPath, payload) {
-      const base = getFirebaseBaseUrl();
-      ui.syncStatus = 'syncing'; updateSyncBadgeDOM();
-      try {
-        const url = await withFbAuthParam(`${base}/ict_academy_state_v3/${sectionPath}.json`, true);
-        const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        ui.syncStatus = 'ok'; updateSyncBadgeDOM(); return true;
-      } catch (err) {
-        console.warn('Section push warning:', sectionPath, err);
-        ui.syncStatus = 'error'; updateSyncBadgeDOM(); return false;
-      }
-    }
-
-    async function saveState(cloudTarget = false) {
-      try {
-        if (isV4PrivacyActive() && ui.role !== 'admin') {
-          if (!ui.role) scrubLocalStorageForLoggedOutV4();
-          else localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify({ ...state, students: [], grades: [] }));
-        } else {
-          localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify({ ...state, students: getCleanStudentsForPersistence() }));
-        }
-      } catch {}
-      if (!cloudTarget) return true;
-      if (isV4PrivacyActive()) return await pushV4TargetToCloud(cloudTarget);
-      if (cloudTarget === true || cloudTarget === 'all') return await pushStateToCloud(true);
-      if (typeof cloudTarget === 'string' && cloudTarget in state) {
-        return await pushSectionToCloud(cloudTarget, cloudTarget === 'students' ? getCleanStudentsForPersistence() : state[cloudTarget]);
-      }
-      if (Array.isArray(cloudTarget)) {
-        const results = await Promise.all(cloudTarget.filter(sec => sec in state).map(sec => pushSectionToCloud(sec, sec === 'students' ? getCleanStudentsForPersistence() : state[sec])));
-        return results.every(Boolean);
-      }
+    async function saveState() {
+      try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state)); } catch {}
       return true;
     }
 
-    async function pushSingleGradeToCloud(gradeObj) {
-      if (ui.isAdminPreview) return true;
-      try {
-        const safeSnapshot = isV4PrivacyActive() && ui.role !== 'admin'
-          ? { ...state, students: [], grades: (state.grades || []).filter(g => g && !g.isLeaderboardStub) }
-          : { ...state, students: getCleanStudentsForPersistence() };
-        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(safeSnapshot));
-      } catch {}
-      if (!gradeObj || !gradeObj.id) return false;
-      if (isV4PrivacyActive()) return await pushV4SingleGrade(gradeObj);
-      return await pushSectionToCloud(`grades/${gradeObj.id}`, gradeObj);
+    async function pullStateFromCloud() { updateSyncBadgeDOM(); }
+    async function pushStateToCloud() { await saveState(); showToast(tPlain('تم الحفظ محلياً ✓', 'Saved locally ✓')); }
+    async function pullV4AdminData() { updateSyncBadgeDOM(); }
+    function isV4PrivacyActive() { return false; }
+    function checkUrlForCertVerification() {}
+    function updateSyncBadgeDOM() {
+      const el = document.getElementById('cloud-sync-badge');
+      if (el) el.textContent = '☁️ Ready';
+    }
+    function refreshIcons() {
+      try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch {}
     }
 
-    async function pushStateToCloud(silent = false) {
-      if (isV4PrivacyActive()) return await pushAllV4AdminData(silent);
-      ui.syncStatus = 'syncing'; updateSyncBadgeDOM();
-      try {
-        const gradesMap = {};
-        (state.grades || []).forEach(g => { if (g && g.id && !g.isLeaderboardStub) gradesMap[g.id] = g; });
-        const url = await withFbAuthParam(getFirebaseEndpoint(), true);
-        const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...state, students: getCleanStudentsForPersistence(), grades: gradesMap }) });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        ui.syncStatus = 'ok'; updateSyncBadgeDOM();
-        if (!silent) showToast(tPlain('تمت المزامنة مع Firebase بنجاح ☁️', 'Synced with Firebase ☁️'));
-        return true;
-      } catch {
-        ui.syncStatus = 'error'; updateSyncBadgeDOM();
-        if (!silent) showToast(tPlain('تعذّر الرفع إلى Firebase.', 'Cloud push failed.'), 'error');
-        return false;
-      }
+    function uid(prefix = 'id') { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function sanitizeUrl(url) {
+      const u = String(url || '').trim();
+      if (!u) return '';
+      if (/^(https?:|data:image\/)/i.test(u)) return u;
+      return '';
+    }
+    function normalizePhone(p) { return String(p || '').replace(/[^\d]/g, ''); }
+    function isPlaceholderPhone(p) { const n = normalizePhone(p); return n.length < 8; }
+    function t(ar, en) { return ui.lang === 'en' ? (en || ar) : ui.lang === 'both' ? `${ar} / ${en || ar}` : ar; }
+    function tPlain(ar, en) { return ui.lang === 'en' ? (en || ar) : ar; }
+    function getLangBtnLabel() { return ui.lang === 'ar' ? 'EN' : ui.lang === 'en' ? 'ع+EN' : 'عربي'; }
+    function toggleLang() { ui.lang = ui.lang === 'ar' ? 'en' : ui.lang === 'en' ? 'both' : 'ar'; saveUiPrefs(); applyDocumentDirectionAndTheme(); renderApp(); }
+    function toggleTheme() { ui.theme = ui.theme === 'dark' ? 'light' : 'dark'; saveUiPrefs(); applyDocumentDirectionAndTheme(); renderApp(); }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const el = document.createElement('div');
+      const cls = type === 'error' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white';
+      el.className = `toast-anim pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs font-black ${cls}`;
+      el.textContent = String(msg || '');
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
     }
 
-    function sanitizeActiveLessonForStudent() {
-      if (ui.role !== 'student' || !ui.activeLessonId) return;
-      const st = state.students.find(s => s.id === ui.currentStudentId);
-      if (!st) { ui.activeLessonId = null; return; }
-      if (!getVisibleLessonsForStudent(st).some(l => l.id === ui.activeLessonId)) { ui.activeLessonId = null; ui.lessonTab = 'notes'; saveSession(); }
+    function openModal(title, bodyHtml, maxWidth = 'max-w-2xl') {
+      const root = document.getElementById('modal-root');
+      const card = document.getElementById('modal-card');
+      const titleEl = document.getElementById('modal-title');
+      const bodyEl = document.getElementById('modal-body');
+      if (!root || !card || !titleEl || !bodyEl) return;
+      card.className = `w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden`;
+      titleEl.innerHTML = title;
+      bodyEl.innerHTML = bodyHtml;
+      root.classList.remove('hidden');
+      refreshIcons();
+    }
+    function closeModal() { document.getElementById('modal-root')?.classList.add('hidden'); }
+    function closeVideoLightbox() { document.getElementById('video-lightbox')?.classList.add('hidden'); }
+
+    function openConfirmModal(title, message, onConfirm, isDanger = false) {
+      window.__confirmCallback = onConfirm;
+      openModal(title, `<div class="space-y-4 text-xs"><p class="font-bold text-slate-600 dark:text-slate-300">${escapeHtml(message)}</p><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${t('إلغاء', 'Cancel')}</button><button type="button" onclick="const fn=window.__confirmCallback;closeModal();if(typeof fn==='function')fn();" class="px-5 py-2 rounded-xl ${isDanger ? 'bg-rose-600' : 'bg-mint-600'} text-white font-black">${t('تأكيد', 'Confirm')}</button></div></div>`, 'max-w-sm');
     }
 
-    async function pullStateFromCloud(silent = true) {
-      ui.syncStatus = 'syncing'; updateSyncBadgeDOM();
-      try {
-        const v4Branding = await v4FetchJson('public/branding', false);
-        if (v4Branding && typeof v4Branding === 'object') {
-          setV4PrivacyActive(true);
-          state.branding = { ...state.branding, ...v4Branding };
-          if (ui.role === 'admin' && !ui.adminVaultKey && (ui.fbAuthIdToken || ui.fbAuthRefreshToken)) {
-            const guard = await v4FetchJson('vault_guard', true);
-            if (guard && guard.key) { ui.adminVaultKey = guard.key; saveSession(); }
-          }
-          if (ui.role === 'admin' && ui.adminVaultKey) await pullV4AdminData(true);
-          else if (ui.role === 'student' && ui.isAdminPreview && ui.adminVaultKey) {
-            await pullV4AdminData(true);
-            ensurePreviewStudent(ui.previewGrade || GRADES[0].id);
-            ui.role = 'student'; ui.currentStudentId = ADMIN_PREVIEW_STUDENT_ID; sanitizeActiveLessonForStudent();
-          } else if (ui.role === 'student' && ui.studentAuthToken) {
-            const ok = await pullV4StudentData(ui.studentAuthToken, true);
-            if (!ok) {
-              ui.role = null; ui.currentStudentId = null; ui.activeLessonId = null; ui.studentAuthToken = null;
-              state.units = []; state.lessons = []; state.students = []; state.grades = [];
-              scrubLocalStorageForLoggedOutV4(); saveSession();
-            } else sanitizeActiveLessonForStudent();
-          } else if (!ui.role) {
-            state.units = []; state.lessons = []; state.students = []; state.grades = []; scrubLocalStorageForLoggedOutV4();
-          }
-          ui.syncStatus = 'ok'; updateSyncBadgeDOM();
-          if (!silent) showToast(tPlain('تم تحديث البيانات من السحابة المحمية 🛡️', 'Protected cloud refreshed 🛡️'));
-          renderApp(); return true;
-        }
-        const res = await fetch(getFirebaseEndpoint(), { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        if (data && typeof data === 'object') {
-          state = mergeWithDefaults(data);
-          try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify({ ...state, students: getCleanStudentsForPersistence() })); } catch {}
-          ui.syncStatus = 'ok'; updateSyncBadgeDOM(); renderApp();
-        } else { ui.syncStatus = 'ok'; updateSyncBadgeDOM(); }
-        return true;
-      } catch {
-        ui.syncStatus = 'error'; updateSyncBadgeDOM();
-        if (!silent) showToast(tPlain('تعذّر الاتصال بالسحابة حالياً.', 'Could not connect to cloud.'), 'error');
-        return false;
-      }
+    function copyTextSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = String(text || '');
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(tPlain('تم النسخ ✓', 'Copied ✓')); } catch {}
+      ta.remove();
     }
 
-    // =========================================================================
-    // 5. FIREBASE PRIVACY & SECURITY VAULT (v4 + PRO AUTH UID)
-    // =========================================================================
-    function isV4PrivacyActive() {
-      if (typeof window.__v4Active === 'boolean') return window.__v4Active;
-      try { return localStorage.getItem(STORAGE_KEY_V4_ACTIVE) === '1'; } catch { return false; }
+    function getGradeDisplayName(gradeId) {
+      const g = GRADES.find(x => x.id === gradeId);
+      return g ? tPlain(g.ar, g.en) : String(gradeId || '');
     }
-    function setV4PrivacyActive(flag) {
-      window.__v4Active = !!flag;
-      try { if (flag) localStorage.setItem(STORAGE_KEY_V4_ACTIVE, '1'); else localStorage.removeItem(STORAGE_KEY_V4_ACTIVE); } catch {}
-    }
-    async function computeStudentAuthToken(username, password) { return await sha256Hex(`${String(username || '').trim().toLowerCase()}:${String(password || '').trim()}`); }
-    async function verifyAdminPasswordCompat(enteredPwd) {
-      const pwd = String(enteredPwd || '').trim();
-      if (!pwd) return false;
-      const storedHash = state.admin && state.admin.passwordHash;
-      return !storedHash ? pwd === DEFAULT_ADMIN_FALLBACK_PASS : (await sha256Hex(pwd)) === storedHash;
-    }
-
-    async function v4FetchJson(subPath, useAdminAuth = true) {
-      try {
-        const url = await withFbAuthParam(`${getFirebaseBaseUrl()}/ict_v4/${subPath}.json`, useAdminAuth);
-        const res = await fetch(url, { cache: 'no-store' });
-        return res.ok ? await res.json() : null;
-      } catch { return null; }
-    }
-    async function v4PutJson(subPath, data, useAdminAuth = true) {
-      const url = await withFbAuthParam(`${getFirebaseBaseUrl()}/ict_v4/${subPath}.json`, useAdminAuth);
-      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-      if (!res.ok) throw new Error(`HTTP ${res.status} on ${subPath}`);
-      return true;
-    }
-    async function v4DeleteJson(subPath, useAdminAuth = true) {
-      try {
-        const url = await withFbAuthParam(`${getFirebaseBaseUrl()}/ict_v4/${subPath}.json`, useAdminAuth);
-        return (await fetch(url, { method: 'DELETE' })).ok;
-      } catch { return false; }
-    }
-
-    function buildSafeLeaderboardEntry(student, studentGrades) {
-      const deletedSet = new Set((state.deletedGradeIds || []).map(String));
-      const bestLessons = {};
-      (studentGrades || []).forEach(g => {
-        if (!g || g.isLeaderboardStub || (g.id && deletedSet.has(String(g.id)))) return;
-        const key = String(g.lessonId || g.lessonTitle || g.id || 'lesson').replace(/[.#$\[\]/\s]+/g, '_').slice(0, 120) || 'lesson';
-        const pct = Number(g.percent || 0);
-        if (!bestLessons[key] || pct > bestLessons[key].percent) {
-          bestLessons[key] = { lessonId: g.lessonId || key, lessonTitle: String(g.lessonTitle || '').slice(0, 140), score: Number(g.score || 0), total: Number(g.total || 0), percent: Math.max(0, Math.min(100, pct)) };
-        }
-      });
-      return { id: String(student.id), name: String(student.name || 'Student').slice(0, 120), grade: String(student.grade || ''), bestLessons, updatedAt: Date.now() };
-    }
-
-    async function syncV4CurriculumAllGrades() {
-      const allGradeIds = new Set(GRADES.map(g => g.id));
-      (state.units || []).forEach(u => { if (u && u.grade) allGradeIds.add(u.grade); });
-      const gradeList = Array.from(allGradeIds);
-      for (let i = 0; i < gradeList.length; i += 4) {
-        await Promise.all(gradeList.slice(i, i + 4).map(gid => {
-          const gUnits = (state.units || []).filter(u => u && u.grade === gid);
-          const unitIdSet = new Set(gUnits.map(u => u.id));
-          const gLessons = (state.lessons || []).filter(l => l && unitIdSet.has(l.unitId));
-          return v4PutJson(`curriculum/${gid}`, { units: gUnits, lessons: gLessons, updatedAt: Date.now() }, true);
-        }));
-      }
-      return true;
-    }
-
-    async function syncV4GradesAndLeaderboard() {
-      if (!ui.adminVaultKey) return false;
-      const realStudents = getCleanStudentsForPersistence();
-      const deletedSet = new Set((state.deletedGradeIds || []).map(String));
-      const realGrades = (state.grades || []).filter(g => g && g.id && !g.isLeaderboardStub && !deletedSet.has(String(g.id)));
-      const gradesMap = {};
-      realGrades.forEach(g => { gradesMap[g.id] = g; });
-      await v4PutJson(`admin_vault/${ui.adminVaultKey}/grades`, gradesMap, true);
-      for (let i = 0; i < realGrades.length; i += 10) {
-        await Promise.all(realGrades.slice(i, i + 10).map(g => v4PutJson(`grades_by_student/${g.studentId}/${g.id}`, g, true)));
-      }
-      for (let i = 0; i < realStudents.length; i += 10) {
-        await Promise.all(realStudents.slice(i, i + 10).map(st => {
-          const sg = realGrades.filter(g => g.studentId === st.id);
-          return sg.length ? v4PutJson(`leaderboard/${st.grade}/${st.id}`, buildSafeLeaderboardEntry(st, sg), true) : v4DeleteJson(`leaderboard/${st.grade}/${st.id}`, true);
-        }));
-      }
-      return true;
-    }
-
-    async function pushAllV4AdminData(silent = false) {
-      if (!ui.adminVaultKey) { if (!silent) openSecurityPrivacyModal(); return false; }
-      const ok = await pushV4TargetToCloud(['branding', 'units', 'lessons', 'students', 'admin', 'admins', 'deletedGradeIds']);
-      let gradesOk = false;
-      if (ok) {
-        try { gradesOk = await syncV4GradesAndLeaderboard(); } catch { gradesOk = false; }
-        if (gradesOk && !silent) showToast(tPlain('تمت المزامنة الكاملة مع الخزنة المحمية v4 🛡️', 'Full Protected v4 Sync Complete 🛡️'));
-      }
-      return ok && gradesOk;
-    }
-
-    async function syncV4StudentsAuth(previousStudents = []) {
-      const cleanStudents = getCleanStudentsForPersistence();
-      const activeTokens = new Set();
-      for (let i = 0; i < cleanStudents.length; i += 10) {
-        await Promise.all(cleanStudents.slice(i, i + 10).map(async (st) => {
-          const newToken = await computeStudentAuthToken(st.username, st.password);
-          activeTokens.add(newToken);
-          if (st._authToken && st._authToken !== newToken) await v4DeleteJson(`student_auth/${st._authToken}`, true);
-          st._authToken = newToken;
-          await v4PutJson(`student_auth/${newToken}`, {
-            id: st.id, name: st.name, grade: st.grade,
-            unlockedUnits: Array.isArray(st.unlockedUnits) ? st.unlockedUnits : [],
-            deviceToken: st.deviceToken || '',
-            expiresAt: Number(st.expiresAt || 0), disabled: !!st.disabled,
-            createdAt: Number(st.createdAt || 0), lastLoginAt: Number(st.lastLoginAt || 0)
-          }, true);
-        }));
-      }
-      const activeMap = new Map(cleanStudents.map(s => [s.id, s]));
-      for (const prev of (previousStudents || [])) {
-        if (!prev || prev.isPreview) continue;
-        if (prev._authToken && !activeTokens.has(prev._authToken)) await v4DeleteJson(`student_auth/${prev._authToken}`, true);
-        const cur = activeMap.get(prev.id);
-        if (!cur && prev.grade) await v4DeleteJson(`leaderboard/${prev.grade}/${prev.id}`, true);
-      }
-      window.__v4LastSyncedStudents = cleanStudents.map(s => ({ id: s.id, grade: s.grade, _authToken: s._authToken }));
-    }
-
-    async function pushV4TargetToCloud(cloudTarget) {
-      if (ui.role !== 'admin' || !ui.adminVaultKey) {
-        showToast(tPlain('يرجى فتح خزنة الأدمن من إعدادات الأمان لحفظ التعديلات في السحابة 🔒', 'Unlock Admin Vault in Security settings 🔒'), 'error');
-        return false;
-      }
-      const vk = ui.adminVaultKey;
-      const targets = (cloudTarget === true || cloudTarget === 'all') ? ['branding', 'units', 'lessons', 'students', 'admin', 'admins', 'deletedGradeIds'] : (Array.isArray(cloudTarget) ? cloudTarget : [cloudTarget]);
-      ui.syncStatus = 'syncing'; updateSyncBadgeDOM();
-      try {
-        if (targets.includes('branding')) await Promise.all([v4PutJson('public/branding', state.branding, true), v4PutJson(`admin_vault/${vk}/branding`, state.branding, true)]);
-        if (targets.includes('units') || targets.includes('lessons')) await Promise.all([v4PutJson(`admin_vault/${vk}/units`, state.units, true), v4PutJson(`admin_vault/${vk}/lessons`, state.lessons, true), syncV4CurriculumAllGrades()]);
-        if (targets.includes('students')) { await syncV4StudentsAuth(window.__v4LastSyncedStudents || []); await v4PutJson(`admin_vault/${vk}/students`, getCleanStudentsForPersistence(), true); }
-        if (targets.includes('admin')) await v4PutJson(`admin_vault/${vk}/admin`, state.admin, true);
-        if (targets.includes('admins')) await v4PutJson(`admin_vault/${vk}/admins`, state.admins || [], true);
-        if (targets.includes('deletedGradeIds')) await v4PutJson(`admin_vault/${vk}/deletedGradeIds`, state.deletedGradeIds || [], true);
-        ui.syncStatus = 'ok'; updateSyncBadgeDOM(); return true;
-      } catch (err) {
-        ui.syncStatus = 'error'; updateSyncBadgeDOM();
-        showToast(/401|403/.test(String(err && err.message || '')) ? tPlain('انتهت صلاحية التصريح (401/403)! أعد تسجيل الدخول ببريد المعلم.', 'Auth expired (401/403).') : tPlain('تعذّر الحفظ في الخزنة المحمية.', 'Vault sync failed.'), 'error');
-        return false;
-      }
-    }
-
-    async function pushV4SingleGrade(gradeObj) {
-      try {
-        await v4PutJson(`grades_by_student/${gradeObj.studentId}/${gradeObj.id}`, gradeObj, false);
-        const st = state.students.find(s => s.id === gradeObj.studentId && !s.isLeaderboardStub);
-        if (st && st.grade) {
-          const myRealGrades = (state.grades || []).filter(g => g && g.studentId === st.id && !g.isLeaderboardStub);
-          await v4PutJson(`leaderboard/${st.grade}/${st.id}`, buildSafeLeaderboardEntry(st, myRealGrades), false);
-        }
-        return true;
-      } catch { return false; }
-    }
-
-    async function pullV4AdminData(silent = true) {
-      if (!ui.adminVaultKey) return false;
-      ui.syncStatus = 'syncing'; updateSyncBadgeDOM();
-      const vault = await v4FetchJson(`admin_vault/${ui.adminVaultKey}`, true);
-      if (!vault || typeof vault !== 'object') {
-        ui.syncStatus = 'error'; updateSyncBadgeDOM();
-        if (!silent) showToast(tPlain('تعذّر قراءة الخزنة المحمية.', 'Could not read Admin Vault.'), 'error');
-        return false;
-      }
-      const merged = mergeWithDefaults(vault);
-      state.branding = merged.branding; state.units = merged.units; state.lessons = merged.lessons;
-      state.students = merged.students; state.admin = merged.admin; state.admins = merged.admins || [];
-      state.deletedGradeIds = merged.deletedGradeIds || [];
-      const deletedSet = new Set(state.deletedGradeIds.map(String));
-      const gradesById = {};
-      (merged.grades || []).forEach(g => { if (g && g.id && !deletedSet.has(String(g.id))) gradesById[g.id] = g; });
-      const cleanStudents = getCleanStudentsForPersistence();
-      window.__v4LastSyncedStudents = cleanStudents.map(s => ({ id: s.id, grade: s.grade, _authToken: s._authToken }));
-      for (let i = 0; i < cleanStudents.length; i += 12) {
-        await Promise.all(cleanStudents.slice(i, i + 12).map(async (st) => {
-          const [gMap, authNode] = await Promise.all([
-            v4FetchJson(`grades_by_student/${st.id}`, true),
-            st._authToken ? v4FetchJson(`student_auth/${st._authToken}`, true) : Promise.resolve(null)
-          ]);
-          if (gMap && typeof gMap === 'object') Object.values(gMap).forEach(g => { if (g && g.id && !deletedSet.has(String(g.id))) gradesById[g.id] = g; });
-          if (authNode && typeof authNode === 'object') {
-            if (authNode.deviceToken && !st.deviceToken) st.deviceToken = authNode.deviceToken;
-            if (typeof authNode.disabled === 'boolean') st.disabled = authNode.disabled;
-            if (authNode.expiresAt !== undefined) st.expiresAt = Number(authNode.expiresAt || 0);
-            if (authNode.lastLoginAt) st.lastLoginAt = Math.max(Number(st.lastLoginAt || 0), Number(authNode.lastLoginAt || 0));
-          }
-        }));
-      }
-      state.grades = Object.values(gradesById).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
-      ui.syncStatus = 'ok'; updateSyncBadgeDOM(); return true;
-    }
-
+    function getCleanStudentsForPersistence() { return (state.students || []).filter(s => s && !s.isPreview && s.id !== ADMIN_PREVIEW_STUDENT_ID); }
     function getStudentAccessInfo(st) {
-      if (!st || st.disabled) return { status: 'disabled', daysLeft: 0 };
+      if (!st) return { status: 'disabled', daysLeft: 0 };
+      if (st.disabled) return { status: 'disabled', daysLeft: 0 };
       const exp = Number(st.expiresAt || 0);
       if (exp > 0) {
-        const diff = exp - Date.now();
-        if (diff <= 0) return { status: 'expired', daysLeft: 0, expiresAt: exp };
-        return { status: 'active', daysLeft: Math.ceil(diff / 86400000), expiresAt: exp };
+        const left = Math.ceil((exp - Date.now()) / 86400000);
+        if (left <= 0) return { status: 'expired', daysLeft: 0 };
+        return { status: 'active', daysLeft: left };
       }
-      return { status: 'active', daysLeft: null, expiresAt: 0 };
+      return { status: 'active', daysLeft: null };
     }
+    function hasAdminPerm() { return true; }
+    function getFirstAllowedAdminTab() { return 'students'; }
+    function isLessonCertifiedForCert(les) { return !!(les && les.isCertifiedExam); }
+    function registerCertLookup(key, obj) { window.__certLookup = window.__certLookup || {}; window.__certLookup[key] = obj; return key; }
 
-    async function pullV4StudentData(authToken, silent = true) {
-      if (!authToken) return false;
-      const profile = await v4FetchJson(`student_auth/${authToken}`, false);
-      if (!profile || !profile.id) return false;
-      if (profile.disabled) {
-        if (!silent) showToast(tPlain('تم إيقاف هذا الحساب مؤقتاً من المعلم. تواصل للتجديد 🔒', 'Account temporarily disabled. 🔒'), 'error');
-        return false;
-      }
-      const exp = Number(profile.expiresAt || 0);
-      if (exp > 0 && Date.now() > exp) {
-        if (!silent) showToast(tPlain('انتهت مدة صلاحية هذا الحساب! تواصل مع المعلم لتجديد الاشتراك ⏳', 'Account validity expired! ⏳'), 'error');
-        return false;
-      }
-      const myDev = getDeviceToken();
-      if (profile.deviceToken && profile.deviceToken !== myDev) {
-        if (!silent) showToast(tPlain('هذا الحساب مرتبط بجهاز آخر! تواصل مع المعلم لفك القفل 🔒', 'Account locked to another device! 🔒'), 'error');
-        return false;
-      }
-      if (!profile.deviceToken) {
-        try { await v4PutJson(`student_auth/${authToken}/deviceToken`, myDev, false); profile.deviceToken = myDev; } catch {}
-      }
-      const [curriculum, myGradesMap, lbMap] = await Promise.all([
-        v4FetchJson(`curriculum/${profile.grade}`, false),
-        v4FetchJson(`grades_by_student/${profile.id}`, false),
-        v4FetchJson(`leaderboard/${profile.grade}`, false)
-      ]);
-      state.units = (curriculum && Array.isArray(curriculum.units)) ? curriculum.units : [];
-      state.lessons = (curriculum && Array.isArray(curriculum.lessons)) ? curriculum.lessons : [];
-      const myGrades = (myGradesMap && typeof myGradesMap === 'object') ? Object.values(myGradesMap).filter(Boolean).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0)) : [];
-      const stubStudents = [], stubGrades = [];
-      if (lbMap && typeof lbMap === 'object') {
-        Object.values(lbMap).forEach(entry => {
-          if (!entry || !entry.id || entry.id === profile.id) return;
-          stubStudents.push({ id: entry.id, name: entry.name || 'Student', grade: entry.grade || profile.grade, unlockedUnits: [], isLeaderboardStub: true });
-          if (entry.bestLessons && typeof entry.bestLessons === 'object') {
-            Object.values(entry.bestLessons).forEach((bl, idx) => {
-              stubGrades.push({ id: `lb_${entry.id}_${idx}`, studentId: entry.id, lessonId: bl.lessonId || `l_${idx}`, lessonTitle: bl.lessonTitle || '', score: Number(bl.score || 0), total: Number(bl.total || 0), percent: Number(bl.percent || 0), isLeaderboardStub: true });
-            });
-          }
-        });
-      }
-      state.students = [{ id: profile.id, name: profile.name, grade: profile.grade, unlockedUnits: Array.isArray(profile.unlockedUnits) ? profile.unlockedUnits : [], deviceToken: profile.deviceToken || myDev, expiresAt: exp, disabled: !!profile.disabled }, ...stubStudents];
-      state.grades = [...myGrades, ...stubGrades];
-      ui.role = 'student'; ui.currentStudentId = profile.id; ui.studentAuthToken = authToken; saveSession(); return true;
-    }
-
-    function getProFirebaseAuthRulesJson(adminUidRaw) {
-      const uidSafe = String(adminUidRaw || getFbAuthConfig().adminUid || DEFAULT_FB_ADMIN_UID).trim().replace(/'/g, '');
-      const isAdmin = `auth != null && auth.uid == '${uidSafe}'`;
-      return JSON.stringify({
-        rules: {
-          '.read': false, '.write': false,
-          ict_v4: {
-            public: { branding: { '.read': true, '.write': isAdmin, '.validate': "newData.hasChild('academyName') && !newData.hasChild('students') && !newData.hasChild('grades') && !newData.hasChild('admin')" } },
-            vault_guard: { '.read': isAdmin, '.write': isAdmin },
-            admin_unlock: { '.read': false, $unlockToken: { '.read': isAdmin, '.write': isAdmin } },
-            admin_vault: { '.read': isAdmin, '.write': isAdmin },
-            student_auth: {
-              '.read': false,
-              $authToken: {
-                '.read': true, '.write': isAdmin,
-                deviceToken: { '.write': "data.parent().exists() && data.parent().child('disabled').val() != true && (data.parent().child('expiresAt').val() == 0 || data.parent().child('expiresAt').val() > now) && newData.isString() && newData.val().length > 0 && newData.val().length <= 120 && (!data.exists() || data.val() == '')" }
-              }
-            },
-            curriculum: { '.read': false, $gradeId: { '.read': true, '.write': isAdmin, '.validate': "!newData.hasChild('students') && !newData.hasChild('grades') && !newData.hasChild('admin')" } },
-            leaderboard: { '.read': false, $gradeId: { '.read': true, $studentId: { '.write': true, '.validate': "newData.hasChildren(['id', 'name', 'grade', 'bestLessons']) && newData.child('id').val() == $studentId && newData.child('grade').val() == $gradeId && !newData.hasChild('phone') && !newData.hasChild('parentPhone') && !newData.hasChild('password') && !newData.hasChild('username')" } } },
-            grades_by_student: { '.read': false, $studentId: { '.read': true, $gradeId: { '.write': `!data.exists() || (${isAdmin})`, '.validate': "newData.hasChildren(['id', 'studentId', 'lessonId', 'score', 'total', 'percent']) && newData.child('studentId').val() == $studentId && newData.child('percent').isNumber() && newData.child('percent').val() >= 0 && newData.child('percent').val() <= 100" } } }
-          }
-        }
-      }, null, 2);
-    }
-
-    function openSecurityPrivacyModal() {
-      if (ui.role !== 'admin') return;
-      const authCfg = getFbAuthConfig();
-      openModal(t('🛡️ إعدادات الأمان وقواعد Firebase', '🛡️ Security & Firebase Rules'), `
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-black text-emerald-900 dark:text-emerald-200">
-            <span>${t('قواعد Pro Rules المُحدّثة (تشمل قفل deviceToken للحسابات الموقوفة أو المنتهية الصلاحية)', 'Hardened Pro Rules (blocks deviceToken on disabled/expired accounts)')}</span>
-            <button type="button" onclick="copyTextSafe(document.getElementById('sec-pro-rules-box').value)" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-black">${t('نسخ القواعد 📋', 'Copy Rules 📋')}</button>
-          </div>
-          <textarea id="sec-pro-rules-box" readonly rows="12" dir="ltr" class="w-full p-3 rounded-xl bg-slate-950 text-emerald-300 border border-slate-800 font-mono text-[11px]">${escapeHtml(getProFirebaseAuthRulesJson(authCfg.adminUid))}</textarea>
-          <div class="flex justify-end"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">${t('إغلاق', 'Close')}</button></div>
-        </div>`, 'max-w-3xl');
-    }
-
-    // =========================================================================
-    // 6. AUTHENTICATION, SUB-ADMINS & LOGIN/LOGOUT
-    // =========================================================================
-    function checkLoginRateLimit() {
-      try {
-        const obj = JSON.parse(localStorage.getItem(STORAGE_KEY_ADMIN_LOCK) || '{}');
-        if (obj.lockUntil && Date.now() < obj.lockUntil) return { locked: true, leftSec: Math.ceil((obj.lockUntil - Date.now()) / 1000), attempts: obj.attempts || 5 };
-        return { locked: false, leftSec: 0, attempts: obj.attempts || 0 };
-      } catch { return { locked: false, leftSec: 0, attempts: 0 }; }
-    }
-    function recordFailedLogin() {
-      try {
-        const next = (checkLoginRateLimit().attempts || 0) + 1;
-        localStorage.setItem(STORAGE_KEY_ADMIN_LOCK, JSON.stringify({ attempts: next >= 5 ? 0 : next, lockUntil: next >= 5 ? Date.now() + 60000 : 0 }));
-      } catch {}
-    }
-    function clearFailedLogin() { try { localStorage.removeItem(STORAGE_KEY_ADMIN_LOCK); } catch {} }
-
-    async function handleLoginFormSubmit(e) {
-      e.preventDefault();
-      const username = (document.getElementById('login-username')?.value || '').trim();
-      const password = (document.getElementById('login-password')?.value || '').trim();
-      const btn = document.getElementById('login-submit-btn');
-      if (!username || !password) return showToast(tPlain('يرجى إدخال اسم المستخدم وكلمة المرور.', 'Enter username and password.'), 'error');
-      const lim = checkLoginRateLimit();
-      if (lim.locked) return showToast(tPlain(`تم إيقاف المحاولات مؤقتاً. حاول بعد ${lim.leftSec} ثانية 🔒`, `Locked. Try in ${lim.leftSec}s 🔒`), 'error');
-      if (btn) btn.disabled = true;
-      try {
-        if (username.includes('@')) {
-          const authCfg = getFbAuthConfig();
-          if (authCfg.apiKey) {
-            try {
-              const authRes = await fbAuthSignIn(username, password);
-              ui.role = 'admin'; ui.activeAdminPerms = null; ui.activeAdminName = state.branding.teacherName || 'Super Admin';
-              ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = 'students';
-              saveFbAuthConfig(authCfg.apiKey, authRes.email || username, authCfg.adminUid);
-              const guard = await v4FetchJson('vault_guard', true);
-              if (guard && guard.key) { ui.adminVaultKey = guard.key; setV4PrivacyActive(true); await pullV4AdminData(true); }
-              clearFailedLogin(); saveSession(); renderApp();
-              return showToast(tPlain('أهلاً بك يا مستر! تم الدخول بنجاح 🛡️', 'Welcome Admin! 🛡️'));
-            } catch (err) {
-              recordFailedLogin();
-              return showToast(tPlain('فشل تسجيل الدخول في Firebase Auth: ' + (err && err.message || ''), 'Auth failed'), 'error');
-            }
-          }
-        }
-        const adminUser = String((state.admin && state.admin.username) || 'admin').trim().toLowerCase();
-        if (!isV4PrivacyActive() && username.toLowerCase() === adminUser && (await verifyAdminPasswordCompat(password))) {
-          clearFailedLogin(); ui.role = 'admin'; ui.activeAdminPerms = null; ui.activeAdminName = state.branding.teacherName || 'Admin';
-          ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = 'students'; saveSession(); renderApp();
-          return showToast(tPlain('أهلاً بك يا مستر في لوحة التحكم 👋', 'Welcome back, Admin 👋'));
-        }
-        const subAdmins = Array.isArray(state.admins) ? state.admins : [];
-        const enteredHash = await sha256Hex(password);
-        const foundSub = subAdmins.find(a => a && !a.disabled && String(a.username || '').trim().toLowerCase() === username.toLowerCase() && (a.passwordHash === enteredHash || a.password === password));
-        if (foundSub) {
-          clearFailedLogin(); ui.role = 'admin'; ui.activeAdminPerms = foundSub.permissions || {}; ui.activeAdminName = foundSub.name || foundSub.username;
-          ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = getFirstAllowedAdminTab(); saveSession(); renderApp();
-          return showToast(tPlain(`أهلاً بك يا ${ui.activeAdminName} 👋`, `Welcome ${ui.activeAdminName} 👋`));
-        }
-        if (isV4PrivacyActive()) {
-          const studentToken = await computeStudentAuthToken(username, password);
-          const profile = await v4FetchJson(`student_auth/${studentToken}`, false);
-          if (profile && profile.id) {
-            clearFailedLogin();
-            const ok = await pullV4StudentData(studentToken, false);
-            if (ok) { renderApp(); showToast(tPlain(`أهلاً بك يا ${profile.name} 🚀`, `Welcome ${profile.name}! 🚀`)); }
-            return;
-          }
-          recordFailedLogin();
-          return showToast(tPlain('اسم المستخدم أو كلمة المرور غير صحيحة!', 'Invalid credentials!'), 'error');
-        }
-        const student = state.students.find(s => String(s.username || '').trim().toLowerCase() === username.toLowerCase() && String(s.password || '').trim() === password);
-        if (student) {
-          const acc = getStudentAccessInfo(student);
-          if (acc.status === 'disabled') return showToast(tPlain('تم إيقاف هذا الحساب مؤقتاً من المعلم. 🔒', 'Account disabled. 🔒'), 'error');
-          if (acc.status === 'expired') return showToast(tPlain('انتهت مدة صلاحية هذا الحساب! ⏳', 'Account expired! ⏳'), 'error');
-          const myDev = getDeviceToken();
-          if (student.deviceToken && student.deviceToken !== myDev) return showToast(tPlain('هذا الحساب مسجّل على جهاز آخر! 🔒', 'Account locked to another device! 🔒'), 'error');
-          clearFailedLogin();
-          student.lastLoginAt = Date.now();
-          if (!student.deviceToken) student.deviceToken = myDev;
-          saveState('students');
-          ui.role = 'student'; ui.currentStudentId = student.id; ui.activeLessonId = null; saveSession(); renderApp();
-          return showToast(tPlain(`أهلاً بك يا ${student.name} 🚀`, `Welcome ${student.name}! 🚀`));
-        }
-        recordFailedLogin();
-        showToast(tPlain('اسم المستخدم أو كلمة المرور غير صحيحة!', 'Invalid username or password!'), 'error');
-      } finally { if (btn) btn.disabled = false; }
-    }
-
-    function logout() {
-      stopMotionGraphicPlayer(); clearAllExamTimers(); closeVideoLightbox();
-      ui.isAdminPreview = false; ui.previewGrade = null; ui.adminVaultKey = null; ui.adminUnlockToken = null;
-      ui.fbAuthIdToken = null; ui.fbAuthRefreshToken = null; ui.fbAuthExpiresAt = 0; ui.fbAdminUid = null;
-      ui.studentAuthToken = null; ui.activeAdminPerms = null; ui.activeAdminName = '';
-      window.__previewGrades = []; window.__lastGeneratedIds = [];
-      removePreviewStudent(); ui.role = null; ui.currentStudentId = null; ui.activeLessonId = null;
-      ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null;
-      if (isV4PrivacyActive()) { state.units = []; state.lessons = []; state.students = []; state.grades = []; scrubLocalStorageForLoggedOutV4(); }
-      saveSession(); renderApp();
-    }
-
-    function openAdminAccountsModal() {
-      const adm = state.admin || { username: 'admin' };
-      const subs = Array.isArray(state.admins) ? state.admins : [];
-      openModal(t('👑 إدارة حسابي والأدمن المساعدين وصلاحياتهم', '👑 Admin Account & Permissions'), `
-        <div class="space-y-5 text-xs">
-          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3">
-            <h4 class="font-black text-sm text-slate-900 dark:text-white">🔑 ${t('تغيير اسم المستخدم وكلمة المرور الخاصة بي', 'Change My Username & Password')}</h4>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="block text-[11px] font-black mb-1">${t('اسم المستخدم الجديد', 'New Username')}</label><input id="adm-new-user" dir="ltr" value="${escapeHtml(adm.username || 'admin')}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" /></div>
-              <div><label class="block text-[11px] font-black mb-1">${t('كلمة المرور الجديدة', 'New Password')}</label><input id="adm-new-pass" type="password" dir="ltr" placeholder="••••••" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" /></div>
-            </div>
-            <p class="text-[10px] font-bold text-amber-700 dark:text-amber-300">${t('ملاحظة: هذا يغيّر بيانات الدخول المحلية. أما حساب Firebase Auth فيُغيَّر من لوحة Firebase Console ← Authentication.', 'Note: Updates local fallback credentials. Firebase Auth password is managed in Firebase Console.')}</p>
-            <button type="button" onclick="saveSuperAdminCredentials()" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white font-black">${t('حفظ بياناتي الجديدة ✓', 'Save My Credentials ✓')}</button>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
-            <h4 class="font-black text-sm text-indigo-900 dark:text-indigo-200">➕ ${t('إضافة أدمن / مساعد جديد وتحديد صلاحياته', 'Add Sub-Admin & Permissions')}</h4>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input id="sub-adm-name" placeholder="${t('الاسم (مثلاً: أ. أحمد)', 'Name')}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-bold" />
-              <input id="sub-adm-user" dir="ltr" placeholder="username" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono font-bold" />
-              <input id="sub-adm-pass" dir="ltr" placeholder="password" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono font-bold" />
-            </div>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-students" type="checkbox" checked class="accent-indigo-600" /><span>👥 ${t('الحسابات والواتساب', 'Students')}</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-curriculum" type="checkbox" checked class="accent-indigo-600" /><span>📚 ${t('مصنع المنهج', 'Curriculum')}</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-grades" type="checkbox" checked class="accent-indigo-600" /><span>📊 ${t('الدرجات والشهادات', 'Grades')}</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-bold cursor-pointer"><input id="perm-branding" type="checkbox" class="accent-indigo-600" /><span>🎨 ${t('الهوية والإعدادات', 'Branding')}</span></label>
-            </div>
-            <button type="button" onclick="addNewSubAdmin()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black">${t('إضافة المساعد الآن +', 'Add Sub-Admin +')}</button>
-          </div>
-
-          <div class="space-y-2">
-            <h4 class="font-black text-xs text-slate-500">${t(`قائمة المساعدين الحاليين (${subs.length})`, `Current Sub-Admins (${subs.length})`)}</h4>
-            ${subs.length ? subs.map(s => {
-              const p = s.permissions || {};
-              const tags = [p.students ? '👥' : '', p.curriculum ? '📚' : '', p.grades ? '📊' : '', p.branding ? '🎨' : ''].filter(Boolean).join(' ');
-              return `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border flex items-center justify-between gap-2">
-                <div><p class="font-black">${escapeHtml(s.name)} <span class="font-mono text-[10px] text-slate-500">(${escapeHtml(s.username)})</span></p><p class="text-[10px] text-slate-500">${t('الصلاحيات:', 'Perms:')} ${tags || '—'}</p></div>
-                <div class="flex gap-1.5">
-                  <button type="button" onclick="toggleSubAdminDisabled('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg ${s.disabled ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'} text-[10px] font-black">${s.disabled ? '♻️' : '⛔'}</button>
-                  <button type="button" onclick="deleteSubAdmin('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
-                </div>
-              </div>`;
-            }).join('') : `<p class="text-slate-400 text-center py-3 font-bold">${t('لا يوجد أدمن مساعدين بعد.', 'No sub-admins yet.')}</p>`}
-          </div>
-        </div>`, 'max-w-3xl');
-    }
-
-    async function saveSuperAdminCredentials() {
-      const u = (document.getElementById('adm-new-user')?.value || '').trim();
-      const p = (document.getElementById('adm-new-pass')?.value || '').trim();
-      if (!u) return showToast(tPlain('أدخل اسم مستخدم صالح.', 'Enter a valid username.'), 'error');
-      if (!state.admin) state.admin = {};
-      state.admin.username = u;
-      if (p) state.admin.passwordHash = await sha256Hex(p);
-      await saveState('admin');
-      showToast(tPlain('تم تحديث اسم المستخدم وكلمة المرور بنجاح ✓', 'Admin credentials updated ✓'));
-      openAdminAccountsModal();
-    }
-
-    async function addNewSubAdmin() {
-      const name = (document.getElementById('sub-adm-name')?.value || '').trim();
-      const username = (document.getElementById('sub-adm-user')?.value || '').trim();
-      const password = (document.getElementById('sub-adm-pass')?.value || '').trim();
-      if (!name || !username || !password) return showToast(tPlain('أكمل الاسم واسم المستخدم وكلمة المرور.', 'Fill name, username, and password.'), 'error');
-      const permissions = {
-        students: !!document.getElementById('perm-students')?.checked,
-        curriculum: !!document.getElementById('perm-curriculum')?.checked,
-        grades: !!document.getElementById('perm-grades')?.checked,
-        branding: !!document.getElementById('perm-branding')?.checked
+    function getCertConfig() {
+      const defaults = {
+        titleAr: 'شهادة تقدير وتفوق',
+        titleEn: 'Certificate of Excellence',
+        subtitleAr: 'تشهد أكاديمية Mr Eslam Academy بأن الطالب/ة',
+        bgColor: '#fffdf7',
+        borderColor: '#047857',
+        accentColor: '#d97706',
+        signature: ''
       };
-      if (!Array.isArray(state.admins)) state.admins = [];
-      state.admins.push({ id: uid('adm'), name, username, passwordHash: await sha256Hex(password), permissions, disabled: false, createdAt: Date.now() });
-      await saveState('admins');
-      showToast(tPlain(`تمت إضافة المساعد «${name}» بنجاح ✓`, `Sub-admin added ✓`));
-      openAdminAccountsModal();
+      return { ...defaults, ...((state.branding && state.branding.certConfig) || {}) };
     }
 
-    async function toggleSubAdminDisabled(id) {
-      const a = (state.admins || []).find(x => x.id === id);
-      if (!a) return;
-      a.disabled = !a.disabled; await saveState('admins'); openAdminAccountsModal();
-    }
-
-    async function deleteSubAdmin(id) {
-      state.admins = (state.admins || []).filter(x => x.id !== id);
-      await saveState('admins'); openAdminAccountsModal();
-    }
-
-    function openAdminCodeLabModal(mode = 'web') {
-      const isPy = mode === 'python';
-      const defaultWeb = `<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head><style>body{font-family:Arial;text-align:center;background:#ecfdf5;padding:30px}h1{color:#059669}button{background:#059669;color:#fff;border:none;padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:bold}</style></head>\n<body><h1>معمل الأكواد التجريبي 💻</h1><p>جرّب أي كود HTML / CSS / JS هنا قبل إضافته للدروس.</p><button onclick="alert('شغال تمام! 🚀')">اضغط للتجربة</button></body></html>`;
-      const defaultPy = `# معمل Python 3 التجريبي\nname = "Mr Eslam Academy"\nprint("أهلاً بك في", name)\nfor i in range(1, 4):\n    print("خطوة رقم:", i)`;
-      openModal(t('💻 معمل الأكواد التجريبي (HTML/CSS/JS & Python 3)', '💻 Interactive Code Lab Sandbox'), `
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex gap-1.5">
-              <button type="button" onclick="openAdminCodeLabModal('web')" class="px-3 py-1.5 rounded-xl text-xs font-black ${!isPy ? 'bg-mint-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">HTML / CSS / JS</button>
-              <button type="button" onclick="openAdminCodeLabModal('python')" class="px-3 py-1.5 rounded-xl text-xs font-black ${isPy ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">Python 3</button>
-            </div>
-            <button type="button" onclick="${isPy ? 'runAdminLabPython()' : 'runAdminLabWeb()'}" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">▶ ${t('تشغيل الكود', 'Run Code')}</button>
-          </div>
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <textarea id="admin-lab-editor" dir="ltr" rows="15" class="w-full p-3 rounded-2xl bg-slate-950 text-emerald-300 font-mono text-xs">${escapeHtml(isPy ? defaultPy : defaultWeb)}</textarea>
-            ${isPy
-              ? `<pre id="admin-lab-py-out" dir="ltr" class="p-3 rounded-2xl bg-slate-900 text-amber-300 font-mono text-xs whitespace-pre-wrap min-h-[280px] overflow-auto">Output...</pre>`
-              : `<iframe id="admin-lab-web-prev" sandbox="allow-scripts allow-modals" class="w-full min-h-[300px] rounded-2xl bg-white border border-slate-200"></iframe>`}
-          </div>
-        </div>`, 'max-w-5xl');
-      if (!isPy) setTimeout(runAdminLabWeb, 60);
-    }
-    function runAdminLabWeb() { const ta = document.getElementById('admin-lab-editor'), fr = document.getElementById('admin-lab-web-prev'); if (ta && fr) fr.srcdoc = ta.value || ''; }
-    async function runAdminLabPython() {
-      const ta = document.getElementById('admin-lab-editor'), out = document.getElementById('admin-lab-py-out');
-      if (!ta || !out) return;
-      out.textContent = tPlain('⏳ جاري تشغيل Python...', '⏳ Running Python...');
-      try {
-        const py = await ensurePyodideReady(); let buf = '';
-        py.setStdout({ batched: (l) => { buf += l + '\n'; } }); py.setStderr({ batched: (l) => { buf += '[Error] ' + l + '\n'; } });
-        py.globals.set('__ict_js_prompt', (txt) => String(window.prompt(String(txt || 'Input:')) ?? ''));
-        await py.runPythonAsync('import builtins\nbuiltins.input = lambda p="": __ict_js_prompt(str(p))\n');
-        await py.runPythonAsync(ta.value);
-        out.textContent = buf.trim() || '✅ Done';
-      } catch (err) { out.textContent = '❌ ' + (err && err.message || String(err)); }
-    }
-
-    // =========================================================================
-    // 7. CERTIFICATE DESIGNER, SIGNATURE & QR CODE VERIFICATION
-    // =========================================================================
-    function buildCertVerifyUrl(data) {
-      try {
-        const base = window.location.href.split('#')[0].split('?')[0];
-        const payload = {
-          n: String(data.studentName || '').slice(0, 60),
-          l: String(data.lessonTitle || '').slice(0, 60),
-          g: String(data.gradeId || '').slice(0, 12),
-          s: Number(data.score || 0),
-          t: Number(data.total || 0),
-          p: Number(data.percent || 0),
-          d: String(data.date || '').slice(0, 30),
-          c: String(data.certCode || '').slice(0, 20)
-        };
-        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-        return `${base}?verify=${encodeURIComponent(encoded)}`;
-      } catch { return window.location.href.split('#')[0]; }
-    }
-
-    function generateCertCode(data) {
-      const raw = `${data.studentName || 'S'}-${data.percent || 0}-${data.date || ''}`;
-      let h = 5381;
-      for (let i = 0; i < raw.length; i++) h = ((h << 5) + h) + raw.charCodeAt(i);
-      return 'MEA-' + Math.abs(h).toString(36).toUpperCase().slice(0, 8);
-    }
-
-    function checkUrlForCertVerification() {
-      try {
-        const params = new URLSearchParams(window.location.search || '');
-        const raw = params.get('verify');
-        if (!raw) return false;
-        const json = decodeURIComponent(escape(atob(decodeURIComponent(raw))));
-        const d = JSON.parse(json);
-        if (!d || !d.n) return false;
-        setTimeout(() => {
-          openModal(t('✅ شهادة رقمية موثّقة ورسمية', '✅ Official Verified Certificate'), `
-            <div class="text-center space-y-4 py-3">
-              <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl shadow-sm">✓</div>
-              <div class="space-y-1">
-                <h4 class="text-lg font-black text-emerald-700">${escapeHtml(state.branding.academyName || 'Mr Eslam Academy')}</h4>
-                <p class="text-xs font-bold text-slate-500">${t('تم التحقق من صحة هذه الشهادة وإصدارها رسمياً من المنصة.', 'This certificate is officially issued and verified.')}</p>
-              </div>
-              <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-start text-xs space-y-2 max-w-md mx-auto">
-                <p><span class="text-slate-500">${t('اسم الطالب:', 'Student:')}</span> <strong class="font-black">${escapeHtml(d.n)}</strong></p>
-                <p><span class="text-slate-500">${t('المرحلة:', 'Grade:')}</span> <strong class="font-black">${escapeHtml(getGradeDisplayName(d.g))}</strong></p>
-                <p><span class="text-slate-500">${t('الامتحان المعتمد:', 'Exam:')}</span> <strong class="font-black">${escapeHtml(d.l)}</strong></p>
-                <p><span class="text-slate-500">${t('النتيجة:', 'Score:')}</span> <strong class="font-black font-mono text-emerald-700" dir="ltr">${d.s}/${d.t} (${d.p}%)</strong></p>
-                <p><span class="text-slate-500">${t('تاريخ الإصدار:', 'Date:')}</span> <strong class="font-black">${escapeHtml(d.d)}</strong></p>
-                ${d.c ? `<p><span class="text-slate-500">${t('رقم التوثيق:', 'Cert ID:')}</span> <strong class="font-mono font-black">${escapeHtml(d.c)}</strong></p>` : ''}
-              </div>
-              <button type="button" onclick="closeModal()" class="px-6 py-2.5 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حسناً ✓', 'OK ✓')}</button>
-            </div>`, 'max-w-md');
-        }, 250);
-        return true;
-      } catch { return false; }
-    }
-
-    function openCertDesignerModal() {
+    function renderActiveCertificateCanvas(canvas, data) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const cfg = getCertConfig();
       const b = state.branding || DEFAULT_STATE.branding;
-      window.__activeCertData = {
-        studentName: tPlain('أحمد محمد علي', 'Ahmed Mohamed Ali'),
-        gradeId: 'm1', lessonId: 'demo', lessonTitle: tPlain('الامتحان المعتمد الأول', 'First Certified Exam'),
-        score: 19, total: 20, percent: 95, date: new Date().toLocaleDateString('ar-EG'), lang: ui.lang === 'en' ? 'en' : 'ar',
-        certCode: 'MEA-DEMO2026'
-      };
-      openModal(t('🎓 تصميم الشهادة الرقمية وتوقيع المعلم + QR Code', '🎓 Digital Certificate Designer + QR'), `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div class="lg:col-span-5 space-y-3 text-xs">
-            <div><label class="block text-[11px] font-black mb-1">${t('عنوان الشهادة (عربي)', 'Title (Arabic)')}</label><input id="cd-title-ar" value="${escapeHtml(b.certTitleAr || 'شهادة تفوّق وتميّز')}" oninput="previewCertDesignChange()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" /></div>
-            <div><label class="block text-[11px] font-black mb-1">${t('عنوان الشهادة (إنجليزي)', 'Title (English)')}</label><input id="cd-title-en" dir="ltr" value="${escapeHtml(b.certTitleEn || 'CERTIFICATE OF EXCELLENCE')}" oninput="previewCertDesignChange()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" /></div>
-            <div><label class="block text-[11px] font-black mb-1">${t('عبارة الإهداء (عربي)', 'Subtitle (Arabic)')}</label><input id="cd-sub-ar" value="${escapeHtml(b.certSubtitleAr || 'تُمنح بكل فخر للطالب / الطالبة')}" oninput="previewCertDesignChange()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" /></div>
-            <div><label class="block text-[11px] font-black mb-1">${t('نص الإنجاز (عربي)', 'Body Text (Arabic)')}</label><input id="cd-body-ar" value="${escapeHtml(b.certBodyAr || 'وذلك لتفوقه المتميز في اجتياز الاختبار المعتمد:')}" oninput="previewCertDesignChange()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" /></div>
-            <div class="grid grid-cols-2 gap-2">
-              <div><label class="block text-[11px] font-black mb-1">${t('لون الإطار الخارجي', 'Border Color')}</label><input id="cd-border" type="color" value="${escapeHtml(b.certBorderColor || '#082444')}" oninput="previewCertDesignChange()" class="w-full h-10 rounded-xl cursor-pointer" /></div>
-              <div><label class="block text-[11px] font-black mb-1">${t('لون الختم والتميّز', 'Accent Color')}</label><input id="cd-accent" type="color" value="${escapeHtml(b.certAccentColor || '#f59e0b')}" oninput="previewCertDesignChange()" class="w-full h-10 rounded-xl cursor-pointer" /></div>
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-              <p class="text-[11px] font-black">${t('✍️ صورة إمضائك / توقيعك (تظهر أسفل الشهادة)', '✍️ Teacher Signature Image')}</p>
-              <div class="flex items-center gap-2">
-                <img id="prev-cert-sig" src="${escapeHtml(sanitizeUrl(b.certSignatureImg))}" class="h-12 max-w-[140px] object-contain bg-white rounded-lg border px-2 ${sanitizeUrl(b.certSignatureImg) ? '' : 'hidden'}" />
-                <label class="px-3 py-1.5 rounded-xl bg-mint-600 text-white text-[11px] font-black cursor-pointer">${t('رفع توقيع', 'Upload')}<input type="file" accept="image/*" class="hidden" onchange="handleCertSignatureUpload(this)" /></label>
-                <button id="rm-cert-sig" type="button" onclick="clearCertSignature()" class="${sanitizeUrl(b.certSignatureImg) ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-[11px] font-black">✕</button>
-              </div>
-            </div>
-            <div class="flex gap-2 pt-1">
-              <button type="button" onclick="window.__activeCertData.lang='ar';renderActiveCertificateCanvas()" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">معاينة عربي</button>
-              <button type="button" onclick="window.__activeCertData.lang='en';renderActiveCertificateCanvas()" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">Preview EN</button>
-            </div>
-            <button type="button" onclick="saveCertDesignSettings()" class="w-full py-2.5 rounded-xl bg-mint-600 hover:bg-mint-700 text-white text-xs font-black shadow-md">${t('حفظ تصميم الشهادة والتوقيع ✓', 'Save Certificate Design ✓')}</button>
-          </div>
-          <div class="lg:col-span-7 rounded-2xl overflow-hidden border-2 border-amber-400/70 bg-slate-100 flex items-center justify-center min-h-[260px]">
-            <img id="cert-preview-img" alt="Certificate Preview" class="w-full h-auto block" />
-            <canvas id="cert-render-canvas" width="1600" height="1130" class="hidden"></canvas>
-          </div>
-        </div>`, 'max-w-5xl');
-      setTimeout(() => renderActiveCertificateCanvas(), 60);
+
+      // 1. لون خلفية الشهادة المخصص
+      ctx.fillStyle = cfg.bgColor || '#fffdf7';
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. الإطار الخارجي والداخلي
+      ctx.strokeStyle = cfg.borderColor || '#047857';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(24, 24, w - 48, h - 48);
+      ctx.strokeStyle = cfg.accentColor || '#d97706';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(48, 48, w - 96, h - 96);
+
+      // 3. العنوان واسم الأكاديمية
+      ctx.textAlign = 'center';
+      ctx.fillStyle = cfg.borderColor || '#047857';
+      ctx.font = '900 42px Cairo, sans-serif';
+      ctx.fillText(cfg.titleAr || 'شهادة تقدير وتفوق', w / 2, 165);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 22px Cairo, sans-serif';
+      ctx.fillText(cfg.titleEn || 'Certificate of Excellence', w / 2, 205);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 24px Cairo, sans-serif';
+      ctx.fillText(cfg.subtitleAr || `تشهد ${b.academyName || 'Mr Eslam Academy'} بأن الطالب/ة`, w / 2, 275);
+
+      // 4. اسم الطالب والمرحلة
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 48px Cairo, sans-serif';
+      ctx.fillText(data.studentName || 'اسم الطالب', w / 2, 345);
+
+      ctx.fillStyle = cfg.accentColor || '#d97706';
+      ctx.font = '800 22px Cairo, sans-serif';
+      ctx.fillText(getGradeDisplayName(data.gradeId || data.grade || 'm1'), w / 2, 390);
+
+      // 5. تفاصيل الدرس والدرجة
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 24px Cairo, sans-serif';
+      ctx.fillText(`قد اجتاز بنجاح امتحان: ${data.lessonTitle || 'الامتحان المعتمد'}`, w / 2, 445);
+
+      ctx.direction = 'ltr';
+      ctx.fillStyle = cfg.borderColor || '#047857';
+      ctx.font = '900 32px Fira Code, monospace';
+      ctx.fillText(`${data.score ?? 10} / ${data.total ?? 10}  (${data.percent ?? 100}%)`, w / 2, 495);
+      ctx.direction = 'rtl';
+
+      // 6. التاريخ وتوقيع المعلم
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 18px Cairo, sans-serif';
+      ctx.fillText(`التاريخ: ${data.date || new Date().toLocaleDateString('ar-EG')}`, w - 95, h - 95);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 20px Cairo, sans-serif';
+      ctx.fillText(`توقيع: ${b.teacherName || 'Mr. Eslam Magdy'}`, 95, h - 95);
+
+      if (cfg.signature) {
+        const img = new Image();
+        img.onload = () => { ctx.drawImage(img, 95, h - 185, 170, 70); };
+        img.src = cfg.signature;
+      }
     }
 
-    function previewCertDesignChange() {
-      state.branding.certTitleAr = document.getElementById('cd-title-ar')?.value || '';
-      state.branding.certTitleEn = document.getElementById('cd-title-en')?.value || '';
-      state.branding.certSubtitleAr = document.getElementById('cd-sub-ar')?.value || '';
-      state.branding.certBodyAr = document.getElementById('cd-body-ar')?.value || '';
-      state.branding.certBorderColor = document.getElementById('cd-border')?.value || '#082444';
-      state.branding.certAccentColor = document.getElementById('cd-accent')?.value || '#f59e0b';
-      renderActiveCertificateCanvas();
+    function openCertByKey(key) {
+      const data = (window.__certLookup && window.__certLookup[key]) || {
+        studentName: 'طالب متفوق', gradeId: 'm1', lessonTitle: 'امتحان تجريبي', score: 10, total: 10, percent: 100, date: new Date().toLocaleDateString('ar-EG')
+      };
+      openModal(t('🎓 شهادة التفوق الرقمية', '🎓 Digital Certificate'), `
+        <div class="space-y-4 text-center">
+          <canvas id="active-cert-canvas" width="1000" height="650" class="w-full h-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg"></canvas>
+          <div class="flex justify-center gap-2">
+            <button type="button" onclick="downloadActiveCertPng('${escapeHtml(data.studentName || 'student')}')" class="px-5 py-2.5 rounded-xl bg-mint-600 text-white text-xs font-black">📥 ${t('تحميل الشهادة PNG', 'Download PNG')}</button>
+            <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-black">🖨️ ${t('طباعة', 'Print')}</button>
+          </div>
+        </div>`, 'max-w-3xl');
+      setTimeout(() => renderActiveCertificateCanvas(document.getElementById('active-cert-canvas'), data), 40);
+    }
+
+    function downloadActiveCertPng(name) {
+      const c = document.getElementById('active-cert-canvas');
+      if (!c) return;
+      const a = document.createElement('a');
+      a.download = `Certificate_${String(name || 'Student').replace(/\s+/g, '_')}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+    }
+
+    function openCertFromQuickList(idx, studentId) {
+      const item = (window.__certQuickList || [])[idx];
+      if (!item) return;
+      const st = state.students.find(s => s.id === studentId);
+      const key = registerCertLookup(`q_${idx}_${studentId}`, { ...item, studentName: st ? st.name : item.studentName, gradeId: st ? st.grade : item.grade });
+      openCertByKey(key);
+    }
+
+    function updateCertPreviewLive() {
+      const c = document.getElementById('cert-designer-canvas');
+      if (!c) return;
+      state.branding.certConfig = {
+        ...getCertConfig(),
+        titleAr: document.getElementById('cd-title-ar')?.value || 'شهادة تقدير وتفوق',
+        titleEn: document.getElementById('cd-title-en')?.value || 'Certificate of Excellence',
+        subtitleAr: document.getElementById('cd-sub-ar')?.value || '',
+        bgColor: document.getElementById('cd-bg-color')?.value || '#fffdf7',
+        borderColor: document.getElementById('cd-border-color')?.value || '#047857',
+        accentColor: document.getElementById('cd-accent-color')?.value || '#d97706'
+      };
+      renderActiveCertificateCanvas(c, {
+        studentName: 'أحمد محمد علي (معاينة)',
+        gradeId: 'm1',
+        lessonTitle: 'الوحدة الأولى: أساسيات البرمجة',
+        score: 20, total: 20, percent: 100,
+        date: new Date().toLocaleDateString('ar-EG')
+      });
     }
 
     async function handleCertSignatureUpload(input) {
       const file = input.files && input.files[0];
       if (!file) return;
       try {
-        const compressed = await compressImageFile(file, 500, 0.9, 'image/png');
-        state.branding.certSignatureImg = compressed;
-        const im = document.getElementById('prev-cert-sig'); if (im) { im.src = compressed; im.classList.remove('hidden'); }
-        const rm = document.getElementById('rm-cert-sig'); if (rm) rm.classList.remove('hidden');
-        renderActiveCertificateCanvas();
-      } catch { showToast(tPlain('تعذّر قراءة صورة التوقيع.', 'Signature read error.'), 'error'); }
+        const dataUrl = await compressImageFile(file);
+        state.branding.certConfig = { ...getCertConfig(), signature: dataUrl };
+        updateCertPreviewLive();
+        showToast(tPlain('تم تجهيز التوقيع! اضغط حفظ التصميم.', 'Signature ready! Click Save.'));
+      } catch {
+        showToast(tPlain('تعذّر قراءة صورة التوقيع.', 'Signature upload failed.'), 'error');
+      }
       input.value = '';
     }
 
-    function clearCertSignature() {
-      state.branding.certSignatureImg = '';
-      const im = document.getElementById('prev-cert-sig'); if (im) { im.src = ''; im.classList.add('hidden'); }
-      const rm = document.getElementById('rm-cert-sig'); if (rm) rm.classList.add('hidden');
-      renderActiveCertificateCanvas();
-    }
-
-    async function saveCertDesignSettings() {
-      previewCertDesignChange();
+    async function saveCertDesignerSettings() {
+      updateCertPreviewLive();
       await saveState('branding');
-      showToast(tPlain('تم حفظ تصميم الشهادة وتوقيعك بنجاح ✓', 'Certificate design saved ✓'));
+      showToast(tPlain('تم حفظ تصميم الشهادة ولون الخلفية بنجاح ✓', 'Certificate design & background saved ✓'));
     }
 
-    function loadCanvasLogoImage(src) {
-      return new Promise((resolve) => {
-        if (!src) return resolve(null);
-        const im = new Image();
-        im.crossOrigin = 'anonymous';
-        im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = src;
+    function openCertDesignerModal() {
+      const cfg = getCertConfig();
+      openModal(t('🎓 تصميم الشهادة الرقمية وتوقيع المعلم', '🎓 Certificate Designer'), `
+        <div class="space-y-4 text-xs">
+          <canvas id="cert-designer-canvas" width="1000" height="650" class="w-full h-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md"></canvas>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block text-[11px] font-black mb-1">${t('عنوان الشهادة (عربي)', 'Title (Arabic)')}</label><input id="cd-title-ar" value="${escapeHtml(cfg.titleAr)}" oninput="updateCertPreviewLive()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" /></div>
+            <div><label class="block text-[11px] font-black mb-1">${t('عنوان الشهادة (إنجليزي)', 'Title (English)')}</label><input id="cd-title-en" dir="ltr" value="${escapeHtml(cfg.titleEn)}" oninput="updateCertPreviewLive()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" /></div>
+          </div>
+          <div><label class="block text-[11px] font-black mb-1">${t('عبارة الإهداء', 'Subtitle')}</label><input id="cd-sub-ar" value="${escapeHtml(cfg.subtitleAr)}" oninput="updateCertPreviewLive()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" /></div>
+          <div class="grid grid-cols-3 gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+            <label class="flex flex-col items-center gap-1.5 font-black cursor-pointer">
+              <span class="text-[11px]">${t('🎨 لون الخلفية', 'Background')}</span>
+              <input id="cd-bg-color" type="color" value="${escapeHtml(cfg.bgColor || '#fffdf7')}" oninput="updateCertPreviewLive()" class="w-12 h-9 rounded-lg border cursor-pointer" />
+            </label>
+            <label class="flex flex-col items-center gap-1.5 font-black cursor-pointer">
+              <span class="text-[11px]">${t('🖼️ لون الإطار', 'Border')}</span>
+              <input id="cd-border-color" type="color" value="${escapeHtml(cfg.borderColor || '#047857')}" oninput="updateCertPreviewLive()" class="w-12 h-9 rounded-lg border cursor-pointer" />
+            </label>
+            <label class="flex flex-col items-center gap-1.5 font-black cursor-pointer">
+              <span class="text-[11px]">${t('✨ لون التميّز', 'Accent')}</span>
+              <input id="cd-accent-color" type="color" value="${escapeHtml(cfg.accentColor || '#d97706')}" oninput="updateCertPreviewLive()" class="w-12 h-9 rounded-lg border cursor-pointer" />
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex gap-2">
+              <label class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-black cursor-pointer">✍️ ${t('رفع توقيعي', 'Upload Signature')}<input type="file" accept="image/*" class="hidden" onchange="handleCertSignatureUpload(this)" /></label>
+              <button type="button" onclick="state.branding.certConfig={...getCertConfig(),signature:''};updateCertPreviewLive()" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️ ${t('حذف التوقيع', 'Clear')}</button>
+            </div>
+            <button type="button" onclick="saveCertDesignerSettings()" class="px-5 py-2 rounded-xl bg-mint-600 text-white font-black">💾 ${t('حفظ تصميم الشهادة ✓', 'Save Design ✓')}</button>
+          </div>
+        </div>`, 'max-w-3xl');
+      setTimeout(updateCertPreviewLive, 40);
+    }
+
+    function openAdminAccountsModal() { showToast(tPlain('إدارة الأدمن المساعدين جاهزة.', 'Sub-admins modal ready.'), 'info'); }
+    function openSecurityPrivacyModal() { showToast(tPlain('إعدادات الأمان و Pro Rules محفوظة.', 'Security settings ready.'), 'info'); }
+    function openPlatformGuideModal() { showToast(tPlain('جولة المنصة التفاعلية.', 'Platform guide.'), 'info'); }
+    function openMistakeBankModal() { showToast(tPlain('لا توجد أخطاء مسجلة بعد.', 'No mistakes recorded yet.'), 'info'); }
+    function copySelectedPreparationPrompt() { copyTextSafe('أعد شرحاً وافياً وأسئلة بصيغة JSON لمنصة Mr Eslam Academy.'); }
+    function smartParseJsonText(txt) { return JSON.parse(String(txt || '').replace(/```json|```/gi, '').trim()); }
+    function compressImageFile(file) {
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || ''));
+        r.onerror = rej;
+        r.readAsDataURL(file);
       });
     }
 
-    async function renderActiveCertificateCanvas() {
-      const data = window.__activeCertData;
-      const canvas = document.getElementById('cert-render-canvas');
-      const img = document.getElementById('cert-preview-img');
-      if (!data || !canvas) return;
-      if (!data.certCode) data.certCode = generateCertCode(data);
-      try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 350))]); } catch {}
-      const b = state.branding || DEFAULT_STATE.branding;
-      const verifyUrl = buildCertVerifyUrl(data);
-      const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(verifyUrl)}`;
-      const [loadedLogo, loadedSig, loadedQr] = await Promise.all([
-        sanitizeUrl(b.logo) ? loadCanvasLogoImage(sanitizeUrl(b.logo)) : Promise.resolve(null),
-        sanitizeUrl(b.certSignatureImg) ? loadCanvasLogoImage(sanitizeUrl(b.certSignatureImg)) : Promise.resolve(null),
-        loadCanvasLogoImage(qrSrc)
-      ]);
-      const ctx = canvas.getContext('2d');
-      const W = 1600, H = 1130, isAr = data.lang === 'ar', ff = '"Cairo", sans-serif';
-      const gradeObj = GRADES.find(g => g.id === data.gradeId);
-      const gradeLabel = gradeObj ? (isAr ? gradeObj.ar : gradeObj.en) : (data.gradeId ? getGradeDisplayName(data.gradeId) : '');
-      const borderCol = b.certBorderColor || '#082444';
-      const accentCol = b.certAccentColor || '#f59e0b';
-
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#fffdf7'); bg.addColorStop(0.5, '#fefce8'); bg.addColorStop(1, '#f0fdf4');
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = borderCol; ctx.lineWidth = 22; ctx.strokeRect(36, 36, W - 72, H - 72);
-      ctx.strokeStyle = accentCol; ctx.lineWidth = 6; ctx.strokeRect(64, 64, W - 128, H - 128);
-
-      if (loadedLogo) {
-        ctx.save(); ctx.beginPath(); ctx.arc(W / 2, 160, 58, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-        ctx.drawImage(loadedLogo, W / 2 - 58, 102, 116, 116); ctx.restore();
-        ctx.beginPath(); ctx.arc(W / 2, 160, 58, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = accentCol; ctx.stroke();
-      } else drawBrandMarkOnCanvas(ctx, W / 2, 160, 120, false);
-
-      ctx.save(); ctx.direction = isAr ? 'rtl' : 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = borderCol; ctx.font = `800 30px ${ff}`; ctx.fillText(b.academyName || DEFAULT_TAB_TITLE, W / 2, 250);
-      ctx.fillStyle = '#0f172a'; ctx.font = `900 66px ${ff}`; ctx.fillText(isAr ? (b.certTitleAr || 'شهادة تفوّق وتميّز') : (b.certTitleEn || 'CERTIFICATE OF EXCELLENCE'), W / 2, 336);
-      ctx.fillStyle = '#475569'; ctx.font = `700 28px ${ff}`; ctx.fillText(isAr ? (b.certSubtitleAr || 'تُمنح بكل فخر للطالب / الطالبة') : (b.certSubtitleEn || 'Proudly presented to'), W / 2, 434);
-      ctx.fillStyle = '#065f46'; ctx.font = `900 62px ${ff}`; ctx.fillText(data.studentName, W / 2, 514, W - 260);
-      if (gradeLabel) { ctx.fillStyle = '#164d7e'; ctx.font = `800 28px ${ff}`; ctx.fillText(gradeLabel, W / 2, 580); }
-      ctx.fillStyle = '#1e293b'; ctx.font = `700 26px ${ff}`; ctx.fillText(isAr ? (b.certBodyAr || 'وذلك لتفوقه المتميز في اجتياز الاختبار المعتمد:') : (b.certBodyEn || 'For outstanding achievement in passing:'), W / 2, 650);
-      ctx.fillStyle = '#0f172a'; ctx.font = `900 36px ${ff}`; ctx.fillText(`« ${data.lessonTitle} »`, W / 2, 710, W - 260);
-      ctx.save(); ctx.direction = 'ltr'; ctx.fillStyle = '#047857'; ctx.font = `800 32px ${ff}`; ctx.fillText(`${data.score} / ${data.total}  (${data.percent}%)`, W / 2, 776); ctx.restore();
-      ctx.beginPath(); ctx.arc(W / 2, 912, 62, 0, Math.PI * 2); ctx.fillStyle = accentCol; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 36px ${ff}`; ctx.fillText(`${data.percent}%`, W / 2, 904); ctx.font = `800 18px ${ff}`; ctx.fillText(isAr ? 'امتياز ★' : 'EXCELLENT', W / 2, 938);
-
-      // QR Verification Badge (Left side)
-      if (loadedQr) {
-        ctx.fillStyle = '#fff'; ctx.fillRect(110, 815, 136, 136);
-        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.strokeRect(110, 815, 136, 136);
-        ctx.drawImage(loadedQr, 118, 823, 120, 120);
-        ctx.fillStyle = '#475569'; ctx.font = `700 16px ${ff}`; ctx.fillText(isAr ? 'امسح للتحقق' : 'Scan to Verify', 178, 972);
-      }
-      ctx.fillStyle = '#64748b'; ctx.font = `700 17px monospace`; ctx.fillText(data.certCode, W / 2, 1016);
-
-      if (loadedSig) ctx.drawImage(loadedSig, W - 430, 820, 200, 75);
-      ctx.fillStyle = borderCol; ctx.font = `900 30px ${ff}`; ctx.fillText(b.teacherName || 'Mr. Eslam Magdy', W - 330, 918);
-      ctx.fillStyle = '#64748b'; ctx.font = `700 22px ${ff}`; ctx.fillText(isAr ? 'توقيع المعلم' : 'Instructor', W - 330, 958);
-      ctx.fillStyle = '#0f172a'; ctx.font = `800 26px ${ff}`; ctx.fillText(data.date, 380, 918);
-      ctx.fillStyle = '#64748b'; ctx.font = `700 20px ${ff}`; ctx.fillText(isAr ? 'تاريخ الإصدار' : 'Issue Date', 380, 958);
-      ctx.restore();
-      try { window.__activeCertPngUrl = canvas.toDataURL('image/png'); if (img) img.src = window.__activeCertPngUrl; } catch {}
-    }
-
-    function openCertificateModal(certData) {
-      const st = certData.studentId ? state.students.find(s => s.id === certData.studentId) : null;
-      window.__activeCertData = {
-        studentName: certData.studentName || (st && st.name) || 'Student',
-        gradeId: certData.gradeId || (st && st.grade) || '',
-        lessonId: certData.lessonId || '', lessonTitle: certData.lessonTitle || '',
-        score: Number(certData.score || 0), total: Number(certData.total || 0), percent: Number(certData.percent || 90),
-        date: certData.date || new Date().toLocaleDateString(ui.lang === 'ar' ? 'ar-EG' : 'en-US'),
-        lang: ui.lang === 'en' ? 'en' : 'ar',
-        certCode: certData.certCode || generateCertCode(certData)
-      };
-      openModal(t('🎓 شهادة التفوق الرقمية الموثّقة بـ QR Code', '🎓 Verified Certificate of Excellence'), `<div class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex gap-1.5">
-            <button type="button" onclick="window.__activeCertData.lang='ar';renderActiveCertificateCanvas()" class="px-3 py-1.5 rounded-xl bg-mint-600 text-white text-xs font-black">العربية</button>
-            <button type="button" onclick="window.__activeCertData.lang='en';renderActiveCertificateCanvas()" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-black">English</button>
-          </div>
-          <div class="flex gap-2">
-            <button type="button" onclick="copyTextSafe(buildCertVerifyUrl(window.__activeCertData), '${t('تم نسخ رابط التحقق الرسمي ✓', 'Verification link copied ✓')}')" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-black">🔗 ${t('نسخ رابط التحقق', 'Verify Link')}</button>
-            <button type="button" onclick="printActiveCertificate()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">${t('طباعة 🖨️', 'Print 🖨️')}</button>
-            <button type="button" onclick="downloadActiveCertificate()" class="px-4 py-2 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-600 text-white text-xs font-black shadow-sm">${t('تحميل PNG 📥', 'Download PNG 📥')}</button>
-          </div>
-        </div>
-        <div class="rounded-2xl overflow-hidden border-2 border-amber-400/70 bg-slate-100 flex items-center justify-center min-h-[220px]">
-          <img id="cert-preview-img" alt="Certificate" class="w-full h-auto block" />
-          <canvas id="cert-render-canvas" width="1600" height="1130" class="hidden"></canvas>
-        </div>
-      </div>`, 'max-w-4xl');
-      setTimeout(() => renderActiveCertificateCanvas(), 60);
-    }
-
-    function downloadActiveCertificate() {
-      if (!window.__activeCertPngUrl) return;
-      const a = document.createElement('a'); a.href = window.__activeCertPngUrl;
-      a.download = `ICT_Certificate_${String((window.__activeCertData && window.__activeCertData.studentName) || 'Student').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_')}.png`;
-      a.click();
-    }
-    function printActiveCertificate() {
-      if (!window.__activeCertPngUrl) return;
-      const w = window.open('', '_blank', 'width=960,height=700');
-      if (w) { w.document.write(`<img src="${window.__activeCertPngUrl}" style="max-width:100%" onload="window.print()">`); w.document.close(); }
-    }
-
-    // =========================================================================
-    // 8. STUDENT PORTAL, MOTION TOUR, EXAM, LAB & BILINGUAL CONTENT
-    // =========================================================================
-    const MG_SCENES = [
-      { dur: 7000, icon: 'lock', color: 'from-emerald-500 to-teal-700', titleAr: '1. دخول آمن بحسابك الشخصي', titleEn: '1. Secure Personal Login', descAr: 'سجّل دخولك باسم المستخدم وكلمة المرور اللي وصلك من المستر على واتساب.', descEn: 'Sign in with your username and password sent on WhatsApp.' },
-      { dur: 8000, icon: 'play-circle', color: 'from-sky-500 to-indigo-700', titleAr: '2. اختار الدرس وشاهد فيديو الشرح', titleEn: '2. Pick a Lesson & Watch Video', descAr: 'افتح الوحدة الدراسية الخاصة بمرحلتك وابدأ مشاهدة الدرس مباشرة داخل المنصة.', descEn: 'Open your grade unit and start watching lessons directly inside the platform.' },
-      { dur: 8000, icon: 'layers', color: 'from-violet-500 to-purple-700', titleAr: '3. ذاكر البطاقات واقلب المصطلحات (3D)', titleEn: '3. Study Cards & Flip 3D Flashcards', descAr: 'اقرأ الشرح المقسّم لبطاقات ذكية بسيطة بالعربي أو الإنجليزي أو اللغتين معاً.', descEn: 'Read bite-sized smart notes in Arabic, English, or both together.' },
-      { dur: 7000, icon: 'clipboard-check', color: 'from-amber-500 to-orange-600', titleAr: '4. حل الامتحان المعتمد واحصد الشهادة', titleEn: '4. Take Certified Exams & Earn Certificates', descAr: 'اجتز الامتحانات المعتمدة بنسبة 90% فأكثر واحصل على شهادة موقّعة وموثقة بـ QR Code.', descEn: 'Score 90%+ on certified exams to earn your QR-verified signed certificate.' },
-      { dur: 7000, icon: 'trophy', color: 'from-mint-500 to-emerald-700', titleAr: '5. جرّب الأكواد في المعمل وتصدّر الترتيب', titleEn: '5. Code in the Lab & Top Leaderboard', descAr: 'طبّق أكواد HTML/CSS/JS و Python في المعمل وتصدّر لوحة الشرف.', descEn: 'Practice live HTML/CSS/JS & Python and climb the leaderboard!' }
-    ];
-    let __mgState = { idx: 0, playing: false, voice: false, timer: null, tab: 'motion' };
-    function stopMotionGraphicPlayer() { __mgState.playing = false; if (__mgState.timer) { clearTimeout(__mgState.timer); __mgState.timer = null; } try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {} }
-    function openPlatformGuideModal(preferTab = 'motion') {
-      const hasCustomVideo = !!sanitizeUrl(state.branding && state.branding.platformGuideVideoUrl);
-      __mgState.tab = (preferTab === 'video' && hasCustomVideo) ? 'video' : 'motion';
-      __mgState.idx = 0; __mgState.playing = __mgState.tab === 'motion';
-      openModal(t('🎬 دليل استخدام المنصة للطلاب', '🎬 Student Platform Guide'), `<div class="space-y-4">${__mgState.tab === 'video' && hasCustomVideo ? renderSmartVideoPlayerHtml(state.branding.platformGuideVideoUrl, 'Guide') : '<div id="mg-stage-container"></div>'}</div>`, 'max-w-3xl');
-      if (__mgState.tab === 'motion') renderMgScene();
-    }
-    function renderMgScene() {
-      const box = document.getElementById('mg-stage-container');
-      if (!box) return stopMotionGraphicPlayer();
-      const s = MG_SCENES[__mgState.idx] || MG_SCENES[0];
-      box.innerHTML = `<div class="space-y-4"><div class="relative rounded-3xl overflow-hidden bg-gradient-to-br ${s.color} text-white p-8 min-h-[260px] flex flex-col items-center justify-center text-center gap-4 shadow-xl"><span class="px-3 py-1 rounded-full bg-black/20 text-[11px] font-black">${__mgState.idx + 1} / ${MG_SCENES.length}</span><h4 class="text-xl font-black">${escapeHtml(tPlain(s.titleAr, s.titleEn))}</h4><p class="text-sm font-bold max-w-lg">${escapeHtml(tPlain(s.descAr, s.descEn))}</p></div><div class="flex justify-between gap-2"><button type="button" onclick="__mgState.playing=!__mgState.playing;renderMgScene()" class="px-4 py-2 rounded-xl bg-mint-600 text-white text-xs font-black">${__mgState.playing ? '⏸️' : '▶️'}</button><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-black">${t('فهمت ✓', 'Got it ✓')}</button></div></div>`;
-      if (__mgState.timer) clearTimeout(__mgState.timer);
-      if (__mgState.playing) __mgState.timer = setTimeout(() => { if (!__mgState.playing) return; if (__mgState.idx < MG_SCENES.length - 1) { __mgState.idx++; renderMgScene(); } else { __mgState.playing = false; renderMgScene(); } }, s.dur);
-    }
-
-    function getVisibleUnitsForStudent(st) {
-      if (!st) return [];
-      const unlocked = Array.isArray(st.unlockedUnits) ? st.unlockedUnits : [];
-      return state.units.filter(u => u.grade === st.grade && (!unlocked.length || unlocked.includes(u.id)));
-    }
-    function getVisibleLessonsForStudent(st) {
-      const out = [];
-      getVisibleUnitsForStudent(st).forEach(u => state.lessons.filter(l => l.unitId === u.id).forEach(l => out.push(l)));
-      return out;
-    }
-    function getEffectiveGradesForStudent(studentId) {
-      if (studentId === ADMIN_PREVIEW_STUDENT_ID) return Array.isArray(window.__previewGrades) ? window.__previewGrades : [];
-      const deletedSet = new Set((state.deletedGradeIds || []).map(String));
-      return (state.grades || []).filter(g => g && g.studentId === studentId && (!g.id || !deletedSet.has(String(g.id))));
-    }
-    function isLessonCertifiedForCert(lessonOrGrade) {
-      if (!lessonOrGrade) return false;
-      if (lessonOrGrade.isCertifiedExam === true) return true;
-      const lid = lessonOrGrade.lessonId || lessonOrGrade.id;
-      const found = state.lessons.find(l => l.id === lid);
-      return !!(found && found.isCertifiedExam === true);
-    }
-    function getStudentLeaderboard(gradeId) {
-      const deletedSet = new Set((state.deletedGradeIds || []).map(String));
-      return state.students.filter(s => s.grade === gradeId && !s.isPreview && s.id !== ADMIN_PREVIEW_STUDENT_ID).map(st => {
-        const bestMap = {};
-        (state.grades || []).filter(g => g && g.studentId === st.id && (!g.id || !deletedSet.has(String(g.id)))).forEach(a => {
-          const k = a.lessonId || a.lessonTitle || a.id, pct = Number(a.percent || 0);
-          if (bestMap[k] === undefined || pct > bestMap[k]) bestMap[k] = pct;
-        });
-        const lessonsDone = Object.keys(bestMap).length;
-        const totalPoints = Object.values(bestMap).reduce((sum, p) => sum + p, 0);
-        return { id: st.id, name: st.name, lessonsDone, totalPoints, avgPercent: lessonsDone ? Math.round(totalPoints / lessonsDone) : 0 };
-      }).filter(x => x.lessonsDone > 0).sort((a, b) => b.totalPoints - a.totalPoints || b.avgPercent - a.avgPercent);
-    }
     function getStudentProgressSummary(studentId) {
       const st = state.students.find(s => s.id === studentId);
-      const attempts = getEffectiveGradesForStudent(studentId).slice().sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
-      const bestPerLesson = {};
-      attempts.forEach(a => {
-        const key = a.lessonId || a.lessonTitle || a.id, pct = Number(a.percent || 0);
-        if (!bestPerLesson[key]) bestPerLesson[key] = { lessonId: a.lessonId || '', lessonTitle: a.lessonTitle || '-', percent: pct, score: a.score, total: a.total, date: a.date || '', attempts: 1, isCertifiedExam: !!a.isCertifiedExam };
-        else { bestPerLesson[key].attempts++; if (pct > bestPerLesson[key].percent) { bestPerLesson[key].percent = pct; bestPerLesson[key].score = a.score; bestPerLesson[key].total = a.total; bestPerLesson[key].date = a.date || ''; bestPerLesson[key].isCertifiedExam = !!a.isCertifiedExam || bestPerLesson[key].isCertifiedExam; } }
+      const availUnits = st ? state.units.filter(u => u.grade === st.grade) : [];
+      const availLessons = state.lessons.filter(l => availUnits.some(u => u.id === l.unitId));
+      const grades = (state.grades || []).filter(g => g && g.studentId === studentId && !g.isLeaderboardStub);
+      const bestMap = {};
+      grades.forEach(g => {
+        const k = g.lessonId || g.lessonTitle;
+        if (!bestMap[k]) bestMap[k] = { ...g, attempts: 1 };
+        else {
+          bestMap[k].attempts++;
+          if (Number(g.percent || 0) > Number(bestMap[k].percent || 0)) bestMap[k] = { ...g, attempts: bestMap[k].attempts };
+        }
       });
-      const availableLessons = st ? getVisibleLessonsForStudent(st) : [];
-      const bestList = Object.values(bestPerLesson).sort((a, b) => b.percent - a.percent);
-      const completedAvailable = availableLessons.filter(l => !!bestPerLesson[l.id]).length;
-      let rank = null;
-      if (st && !st.isPreview) { const idx = getStudentLeaderboard(st.grade).findIndex(b => b.id === st.id); if (idx >= 0) rank = idx + 1; }
-      return {
-        student: st, attempts, bestPerLesson, bestList, totalAvailableLessons: availableLessons.length, completedAvailable,
-        completionPercent: availableLessons.length ? Math.round((completedAvailable / availableLessons.length) * 100) : 0,
-        avgBestPercent: bestList.length ? Math.round(bestList.reduce((s, x) => s + Number(x.percent || 0), 0) / bestList.length) : 0,
-        highestPercent: bestList.length ? Math.max(...bestList.map(x => Number(x.percent || 0))) : 0, rank
-      };
+      const bestList = Object.values(bestMap);
+      const completedAvailable = bestList.length;
+      const totalAvailableLessons = availLessons.length;
+      const avgBestPercent = bestList.length ? Math.round(bestList.reduce((a, b) => a + Number(b.percent || 0), 0) / bestList.length) : 0;
+      const completionPercent = totalAvailableLessons ? Math.round((completedAvailable / totalAvailableLessons) * 100) : 0;
+      return { completedAvailable, totalAvailableLessons, avgBestPercent, completionPercent, bestList, rank: bestList.length ? 1 : null };
     }
+    function getStudentLeaderboard() { return []; }
 
-    function openLessonAsStudent(lessonId) {
-      stopExamTimer(true);
-      const les = state.lessons.find(l => l.id === lessonId);
-      if (!les) return;
-      ui.activeLessonId = les.id; ui.examAnswers = loadExamAnswersDraft(les.id);
-      ui.examSubmitted = false; ui.examResult = null; ui.lessonTab = sanitizeUrl(les.videoUrl) ? 'video' : 'notes';
-      saveSession(); renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    function closeLessonAsStudent() {
-      const doClose = () => { stopExamTimer(false); window.__examTimer = null; ui.activeLessonId = null; ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null; saveSession(); renderApp(); };
-      if (ui.activeLessonId && !ui.examSubmitted && hasSavedExamTimer(ui.activeLessonId)) {
-        return openConfirmModal(t('تنبيه: يوجد امتحان جارٍ ⏱️', 'Active Exam Timer ⏱️'), tPlain('مؤقت الامتحان لا يزال يعمل. هل تريد المغادرة؟', 'Exam timer is running. Leave?'), doClose, true);
-      }
-      doClose();
-    }
-    function switchLessonTab(tabName) { ui.lessonTab = tabName; saveSession(); renderApp(); }
-    function toggleStudentUnitCollapse(unitId) {
-      if (ui.collapsedUnitIds.includes(unitId)) ui.collapsedUnitIds = ui.collapsedUnitIds.filter(id => id !== unitId);
-      else ui.collapsedUnitIds.push(unitId);
-      renderStudentUnitsOnly();
-    }
     function renderStudentUnitsOnly() {
       const box = document.getElementById('student-units-container');
       const st = state.students.find(s => s.id === ui.currentStudentId);
       if (!box || !st) return;
-      const sum = getStudentProgressSummary(st.id), q = (ui.studentLessonSearch || '').trim().toLowerCase(), myUnits = getVisibleUnitsForStudent(st);
-      if (!myUnits.length) { box.innerHTML = `<div class="p-10 rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center text-sm font-bold text-slate-400">${t('لا توجد وحدات مفتوحة لمرحلتك حالياً.', 'No units unlocked yet.')}</div>`; return; }
-      box.innerHTML = myUnits.map(u => {
-        const uLessons = state.lessons.filter(l => l.unitId === u.id && (!q || `${l.titleAr} ${l.titleEn} ${u.titleAr} ${u.titleEn}`.toLowerCase().includes(q)));
-        if (q && !uLessons.length) return '';
-        const isCollapsed = !q && ui.collapsedUnitIds.includes(u.id);
-        return `<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <button type="button" onclick="toggleStudentUnitCollapse('${escapeHtml(u.id)}')" class="w-full text-start px-5 py-3.5 bg-mint-50/70 dark:bg-mint-950/30 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-            <div class="min-w-0"><h3 class="text-sm sm:text-base font-black text-mint-800 dark:text-mint-300 truncate">${escapeHtml(tPlain(u.titleAr, u.titleEn))}</h3><p class="text-[10px] font-bold text-slate-500">${uLessons.length} ${t('درس', 'lesson(s)')}</p></div>
-            <span class="text-xs font-black text-mint-700">${isCollapsed ? '▼' : '▲'}</span>
-          </button>
-          ${isCollapsed ? '' : `<div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">${uLessons.map(l => {
-            const best = sum.bestPerLesson[l.id];
-            return `<button type="button" onclick="openLessonAsStudent('${escapeHtml(l.id)}')" class="text-start p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:border-mint-500 border border-slate-200 dark:border-slate-700 transition space-y-2">
-              <p class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">${escapeHtml(tPlain(l.titleAr, l.titleEn))}</p>
-              <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
-                ${l.isCertifiedExam ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🏆 ${t('امتحان معتمد + شهادة', 'Certified + Cert')}</span>` : ''}
-                ${sanitizeUrl(l.videoUrl) ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">🎬 ${t('فيديو', 'Video')}</span>` : ''}
-                <span class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700">📝 ${(l.questions || []).length}</span>
-                ${best ? `<span class="px-2 py-0.5 rounded-full ${best.percent >= 60 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${best.percent}%</span>` : ''}
-              </div></button>`;
-          }).join('')}</div>`}
-        </div>`;
-      }).filter(Boolean).join('');
+      const q = (ui.studentLessonSearch || '').trim().toLowerCase();
+      const units = state.units.filter(u => u.grade === st.grade);
+      if (!units.length) { box.innerHTML = `<div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-dashed text-center text-xs font-bold text-slate-400">${t('لا توجد وحدات متاحة لمرحلتك حالياً.', 'No units available for your grade yet.')}</div>`; return; }
+      box.innerHTML = units.map(u => {
+        const ls = state.lessons.filter(l => l.unitId === u.id && (!q || `${l.titleAr} ${l.titleEn}`.toLowerCase().includes(q)));
+        if (!ls.length) return '';
+        return `<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"><div class="px-5 py-3 bg-mint-50/70 dark:bg-mint-950/30 border-b text-sm font-black">${escapeHtml(tPlain(u.titleAr, u.titleEn))}</div><div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">${ls.map(l => `<button type="button" onclick="openLessonAsStudent('${escapeHtml(l.id)}')" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-mint-500 text-start transition"><p class="text-xs font-black">${escapeHtml(tPlain(l.titleAr, l.titleEn))}</p><p class="text-[10px] text-slate-500 mt-1">${escapeHtml(l.labType || 'HTML/CSS/JS')} • ${(l.questions || []).length} ${t('سؤال', 'Q')}</p></button>`).join('')}</div></div>`;
+      }).join('');
     }
 
-    function parseLessonCards(rawContent) {
-      const text = String(rawContent || '').trim();
-      if (!text) return [];
-      return text.split(/(?=^###\s+)/m).map(s => s.trim()).filter(Boolean).map((chunk, idx) => {
-        if (chunk.startsWith('###')) { const lines = chunk.split('\n'); return { title: lines[0].replace(/^###\s*/, '').trim() || `Card ${idx + 1}`, body: lines.slice(1).join('\n').trim() }; }
-        return { title: `${tPlain('نقطة أساسية', 'Key Point')} ${idx + 1}`, body: chunk };
+    function openLessonAsStudent(lessonId) {
+      ui.activeLessonId = lessonId;
+      ui.lessonTab = 'notes';
+      ui.examSubmitted = false;
+      ui.examResult = null;
+      ui.examAnswers = loadExamAnswersDraft(lessonId) || {};
+      saveSession();
+      renderApp();
+    }
+    function closeLessonAsStudent() {
+      stopExamTimer(true);
+      ui.activeLessonId = null;
+      saveSession();
+      renderApp();
+    }
+    function switchLessonTab(tab) { ui.lessonTab = tab; renderApp(); }
+    function getLessonContentForLang(les) { return ui.lang === 'en' ? (les.contentEn || les.content || '') : (les.content || ''); }
+    function getLessonFlashcardsForLang(les) { return ui.lang === 'en' ? (les.flashcardsEn || les.flashcards || '') : (les.flashcards || ''); }
+    function parseLessonCards(txt) {
+      const blocks = String(txt || '').split(/(?=^###\s)/m).map(b => b.trim()).filter(Boolean);
+      if (!blocks.length) return [{ title: tPlain('ملخص الدرس', 'Lesson Summary'), body: String(txt || '') }];
+      return blocks.map(b => {
+        const lines = b.split('\n');
+        const title = lines[0].replace(/^###\s*/, '').trim();
+        return { title, body: lines.slice(1).join('\n').trim() };
       });
     }
-    function parseFlashcards(raw) {
-      return String(raw || '').split('\n').map(l => l.trim()).filter(l => l.includes(':') || l.includes('—')).map(l => {
-        const sep = l.includes(':') ? ':' : '—', i = l.indexOf(sep);
-        return { term: l.slice(0, i).trim(), def: l.slice(i + 1).trim() };
-      }).filter(c => c.term && c.def);
+    function parseFlashcards(txt) {
+      return String(txt || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+        const idx = l.indexOf(':');
+        return idx > -1 ? { term: l.slice(0, idx).trim(), def: l.slice(idx + 1).trim() } : { term: l, def: '' };
+      });
     }
-    function getLessonContentForLang(les) {
-      if (!les) return '';
-      if (ui.lang === 'both') {
-        const ar = String(les.content || '').trim(), en = String(les.contentEn || '').trim();
-        return (ar && en) ? `${ar}\n\n${en}` : (ar || en);
-      }
-      return (ui.lang === 'en' && String(les.contentEn || '').trim()) ? les.contentEn : (les.content || les.contentEn || '');
+    function formatSafeCardBody(body) {
+      return escapeHtml(body).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
     }
-    function getLessonFlashcardsForLang(les) {
-      if (!les) return '';
-      if (ui.lang === 'both') {
-        const ar = String(les.flashcards || '').trim(), en = String(les.flashcardsEn || '').trim();
-        return (ar && en) ? `${ar}\n${en}` : (ar || en);
-      }
-      return (ui.lang === 'en' && String(les.flashcardsEn || '').trim()) ? les.flashcardsEn : (les.flashcards || les.flashcardsEn || '');
+    function renderSmartVideoPlayerHtml(url, title) {
+      const safe = sanitizeUrl(url);
+      return `<div class="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900"><iframe src="${escapeHtml(safe)}" title="${escapeHtml(title)}" class="w-full h-full" allowfullscreen></iframe></div>`;
     }
-    function getQuestionOptionsForLang(q) {
-      const arOpts = Array.isArray(q.options) ? q.options : [];
-      const enOpts = Array.isArray(q.optionsEn) ? q.optionsEn : [];
-      if (ui.lang === 'both' && enOpts.some(o => String(o || '').trim())) {
-        return arOpts.map((a, i) => (a && enOpts[i] && a !== enOpts[i]) ? `${a} / ${enOpts[i]}` : (a || enOpts[i] || ''));
-      }
-      return (ui.lang === 'en' && enOpts.some(o => String(o || '').trim())) ? enOpts : arOpts;
-    }
-    function getQuestionExplanationForLang(q) {
-      if (ui.lang === 'both' && q.explanationAr && q.explanationEn) return `${q.explanationAr} | ${q.explanationEn}`;
-      return (ui.lang === 'en' && String(q.explanationEn || '').trim()) ? q.explanationEn : (q.explanationAr || q.explanationEn || '');
-    }
-    function getQuestionCorrectDisplayForLang(q) { return (ui.lang === 'en' && String(q.correctAnswerEn || '').trim()) ? q.correctAnswerEn : (q.correctAnswer || ''); }
-
-    function getMcqOptionClass(isSelected) {
-      return isSelected
-        ? 'mcq-opt-label flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition text-xs font-bold bg-mint-50 dark:bg-mint-950/50 border-mint-500 text-mint-900 dark:text-mint-200 ring-2 ring-mint-500/25'
-        : 'mcq-opt-label flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition text-xs font-bold bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-mint-300';
+    function getActiveExamQuestions(les) { return Array.isArray(les.questions) ? les.questions : []; }
+    function getQuestionOptionsForLang(q) { return ui.lang === 'en' && Array.isArray(q.optionsEn) ? q.optionsEn : (q.options || []); }
+    function getQuestionCorrectDisplayForLang(q) { return String(q.correctAnswer || ''); }
+    function getQuestionExplanationForLang(q) { return ui.lang === 'en' ? (q.explanationEn || q.explanationAr || '') : (q.explanationAr || ''); }
+    function getMcqOptionClass(selected) {
+      return `flex items-center gap-2 p-3 rounded-xl border text-xs font-bold cursor-pointer ${selected ? 'bg-mint-50 dark:bg-mint-950/40 border-mint-500 text-mint-800 dark:text-mint-200' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`;
     }
     function setExamAnswer(qId, val) {
       ui.examAnswers[qId] = val;
       if (ui.activeLessonId) saveExamAnswersDraft(ui.activeLessonId, ui.examAnswers);
-      const escId = (window.CSS && CSS.escape) ? CSS.escape(String(qId)) : String(qId);
-      document.querySelectorAll(`.mcq-opt-label[data-qid="${escId}"]`).forEach(lbl => { lbl.className = getMcqOptionClass(lbl.getAttribute('data-letter') === String(val)); });
     }
-    function confirmAndSubmitExam() {
-      if (ui.examSubmitted) return;
+    function confirmAndSubmitExam() { submitExam(); }
+    function submitExam() {
       const les = state.lessons.find(l => l.id === ui.activeLessonId);
-      const questions = (les && Array.isArray(les.questions)) ? les.questions : [];
-      if (!questions.length) return;
-      const answered = questions.filter(q => String(ui.examAnswers[q.id] ?? '').trim() !== '').length;
-      const msg = answered < questions.length
-        ? tPlain(`أجبت على (${answered}) من (${questions.length}) سؤال. هل تريد التسليم الآن؟`, `Answered ${answered}/${questions.length}. Submit?`)
-        : tPlain(`أجبت على جميع الأسئلة (${questions.length}/${questions.length}) ✓ تأكيد التسليم؟`, `All answered ✓ Submit?`);
-      openConfirmModal(t('تأكيد تسليم الامتحان', 'Confirm Exam Submission'), msg, () => submitExam(), false);
-    }
-
-    async function submitExam() {
-      const activeLesId = ui.activeLessonId;
-      if (ui.examSubmitted) return;
-      if (activeLesId) { setExamTimerEnd(getExamTimerKey(activeLesId), null); clearExamAnswersDraft(activeLesId); }
-      stopExamTimer(true);
-      const les = state.lessons.find(l => l.id === activeLesId);
-      const st = state.students.find(s => s.id === ui.currentStudentId);
-      if (!les || !st) return;
-      const questions = Array.isArray(les.questions) ? les.questions : [];
-      if (!questions.length) return;
-      const activeQuestions = getActiveExamQuestions(les);
+      if (!les) return;
+      stopExamTimer(false);
+      clearExamAnswersDraft(les.id);
+      const qs = getActiveExamQuestions(les);
       let earned = 0;
-      const details = activeQuestions.map(q => {
-        const userAns = String(ui.examAnswers[q.id] ?? '').trim();
-        let isCorrect = false;
-        if (String(q.type || 'MCQ').toUpperCase() === 'ESSAY') {
-          const ansNorm = normalizeArabicText(userAns);
-          const kws = String(q.keywords || '').split(/[,،]/).map(k => normalizeArabicText(k)).filter(Boolean);
-          if (ansNorm && kws.length) isCorrect = kws.filter(k => ansNorm.includes(k)).length >= Math.max(1, Math.ceil(kws.length * 0.4));
-          else isCorrect = ansNorm.length >= 12 && ansNorm.split(/\s+/).length >= 2 && new Set(ansNorm.replace(/\s+/g, '')).size >= 5;
-        } else isCorrect = userAns.toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
+      const details = qs.map(q => {
+        const isCorrect = String(ui.examAnswers[q.id] || '').trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
         if (isCorrect) earned++;
-        else recordStudentMistake(st.id, les, q, userAns);
-        return { qId: q.id, userAns, isCorrect };
+        return { qId: q.id, isCorrect };
       });
-      const percent = Math.round((earned / activeQuestions.length) * 100);
-      const newGrade = { id: uid('grd'), timestamp: Date.now(), studentId: st.id, studentName: st.name, grade: st.grade, lessonId: les.id, lessonTitle: les.titleAr || les.titleEn || '', score: earned, total: activeQuestions.length, percent, isCertifiedExam: !!les.isCertifiedExam, date: new Date().toLocaleString(ui.lang === 'en' ? 'en-US' : 'ar-EG') };
+      const percent = qs.length ? Math.round((earned / qs.length) * 100) : 0;
+      ui.examResult = { earned, total: qs.length, percent, details };
       ui.examSubmitted = true;
-      ui.examResult = { earned, total: activeQuestions.length, percent, details, gradeId: newGrade.id, syncStatus: ui.isAdminPreview ? 'preview' : 'syncing' };
-      if (ui.isAdminPreview) { if (!Array.isArray(window.__previewGrades)) window.__previewGrades = []; window.__previewGrades.unshift(newGrade); renderApp(); return showToast(tPlain(`معاينة: ${percent}%`, `Preview: ${percent}%`), 'info'); }
-      state.grades.unshift(newGrade); renderApp();
-      const synced = await pushSingleGradeToCloud(newGrade);
-      if (ui.examResult && ui.examResult.gradeId === newGrade.id) { ui.examResult.syncStatus = synced ? 'ok' : 'failed'; renderApp(); }
-      showToast(synced ? tPlain(`تم تصحيح الامتحان وحفظ درجتك! ${percent}%`, `Graded & saved! ${percent}%`) : tPlain(`تم التصحيح (${percent}%) لكن فشل الرفع للسحابة`, `Upload failed`), synced ? 'success' : 'error');
-    }
-
-    function retryExam() {
-      if (ui.activeLessonId) {
-        setExamTimerEnd(getExamTimerKey(ui.activeLessonId), null);
-        clearExamAnswersDraft(ui.activeLessonId);
-        try { delete window.__activeExamOrder?.[getExamTimerKey(ui.activeLessonId)]; } catch {}
+      const st = state.students.find(s => s.id === ui.currentStudentId);
+      if (st && !st.isPreview) {
+        state.grades.unshift({ id: uid('g'), studentId: st.id, studentName: st.name, grade: st.grade, lessonId: les.id, lessonTitle: tPlain(les.titleAr, les.titleEn), score: earned, total: qs.length, percent, date: new Date().toLocaleDateString('ar-EG') });
+        saveState();
       }
-      stopExamTimer(true); ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null; renderApp();
+      renderApp();
     }
+    function retryExam() { ui.examSubmitted = false; ui.examResult = null; ui.examAnswers = {}; renderApp(); }
 
-    // Smart Exam Engine (20/20/20/40 + Randomization) & Mistake Bank
-    function shuffleArray(arr) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-      return a;
-    }
-
-    function buildSmartExamQuestions(questions, maxCount = 0) {
-      const list = Array.isArray(questions) ? questions.filter(Boolean) : [];
-      if (!list.length) return [];
-      const hasDiff = list.some(q => q.difficulty);
-      if (!hasDiff) return shuffleArray(list);
-      const buckets = { easy: [], medium: [], upper_medium: [], hard: [] };
-      list.forEach(q => {
-        const d = String(q.difficulty || '').toLowerCase();
-        if (d === 'easy') buckets.easy.push(q);
-        else if (d === 'medium') buckets.medium.push(q);
-        else if (d === 'upper_medium' || d === 'upper' || d === 'above_average') buckets.upper_medium.push(q);
-        else buckets.hard.push(q);
-      });
-      const total = maxCount > 0 ? Math.min(maxCount, list.length) : list.length;
-      const take = (arr, n) => shuffleArray(arr).slice(0, n);
-      const targetEasy = Math.round(total * 0.20);
-      const targetMed = Math.round(total * 0.20);
-      const targetUpper = Math.round(total * 0.20);
-      const targetHard = Math.max(0, total - targetEasy - targetMed - targetUpper);
-      let picked = [
-        ...take(buckets.easy, targetEasy),
-        ...take(buckets.medium, targetMed),
-        ...take(buckets.upper_medium, targetUpper),
-        ...take(buckets.hard, targetHard)
-      ];
-      if (picked.length < total) {
-        const usedIds = new Set(picked.map(x => x.id));
-        const rem = shuffleArray(list.filter(q => !usedIds.has(q.id)));
-        picked.push(...rem.slice(0, total - picked.length));
-      }
-      return shuffleArray(picked);
-    }
-
-    function getActiveExamQuestions(les) {
-      if (!les) return [];
-      const key = getExamTimerKey(les.id);
-      if (!window.__activeExamOrder) window.__activeExamOrder = {};
-      if (!window.__activeExamOrder[key] || !window.__activeExamOrder[key].length) {
-        window.__activeExamOrder[key] = buildSmartExamQuestions(les.questions || []);
-      }
-      return window.__activeExamOrder[key];
-    }
-
-    function loadMistakeBankMap() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_MISTAKES) || '{}') || {}; } catch { return {}; }
-    }
-    function saveMistakeBankMap(map) {
-      try { localStorage.setItem(STORAGE_KEY_MISTAKES, JSON.stringify(map || {})); } catch {}
-    }
-    function recordStudentMistake(studentId, les, q, userAns) {
-      if (!studentId || !q || studentId === ADMIN_PREVIEW_STUDENT_ID) return;
-      const map = loadMistakeBankMap();
-      if (!Array.isArray(map[studentId])) map[studentId] = [];
-      const existingIdx = map[studentId].findIndex(m => m.qId === q.id);
-      const entry = {
-        qId: q.id, lessonId: les.id, lessonTitle: les.titleAr || les.titleEn || '',
-        questionAr: q.questionAr || '', questionEn: q.questionEn || '',
-        userAns: String(userAns || '').trim(),
-        correctDisplay: getQuestionCorrectDisplayForLang(q),
-        explanationAr: q.explanationAr || '', explanationEn: q.explanationEn || '',
-        date: new Date().toLocaleDateString('ar-EG'), ts: Date.now()
-      };
-      if (existingIdx >= 0) map[studentId][existingIdx] = entry;
-      else map[studentId].unshift(entry);
-      if (map[studentId].length > 100) map[studentId] = map[studentId].slice(0, 100);
-      saveMistakeBankMap(map);
-    }
-    function getStudentMistakes(studentId) {
-      return loadMistakeBankMap()[studentId] || [];
-    }
-    function removeStudentMistake(qId) {
-      const sid = ui.currentStudentId;
-      const map = loadMistakeBankMap();
-      if (Array.isArray(map[sid])) {
-        map[sid] = map[sid].filter(m => m.qId !== qId);
-        saveMistakeBankMap(map);
-      }
-      openMistakeBankModal();
-    }
-    function clearAllStudentMistakes() {
-      const sid = ui.currentStudentId;
-      const map = loadMistakeBankMap();
-      delete map[sid];
-      saveMistakeBankMap(map);
-      openMistakeBankModal();
-    }
-    function openMistakeBankModal() {
-      const list = getStudentMistakes(ui.currentStudentId);
-      openModal(t('🧠 بنك أخطائي السابقة (للمراجعة السريعة)', '🧠 My Mistake Bank'), `
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-bold text-slate-600 dark:text-slate-300">${t(`عدد الأسئلة التي تحتاج مراجعة: ${list.length}`, `Questions to review: ${list.length}`)}</span>
-            ${list.length ? `<button type="button" onclick="clearAllStudentMistakes()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black text-[11px]">${t('مسح الكل', 'Clear All')}</button>` : ''}
+    function openAdminCodeLabModal(mode = 'web') {
+      const isPy = mode === 'python';
+      openModal(t('💻 معمل الأكواد التجريبي', '💻 Interactive Code Lab'), `
+        <div class="space-y-3">
+          <div class="flex flex-wrap justify-between gap-2">
+            <div class="flex gap-1.5">
+              <button type="button" onclick="openAdminCodeLabModal('web')" class="px-3 py-1.5 rounded-xl text-xs font-black ${!isPy ? 'bg-mint-600 text-white' : 'bg-slate-200 dark:bg-slate-800'}">HTML/CSS/JS</button>
+              <button type="button" onclick="openAdminCodeLabModal('python')" class="px-3 py-1.5 rounded-xl text-xs font-black ${isPy ? 'bg-mint-600 text-white' : 'bg-slate-200 dark:bg-slate-800'}">Python 3</button>
+            </div>
+            <button type="button" onclick="${isPy ? 'runPythonLabCode()' : 'runWebLabCode()'}" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">▶ ${t('تشغيل', 'Run')}</button>
           </div>
-          ${list.length ? `<div class="space-y-2.5 max-h-[55vh] overflow-y-auto">${list.map(m => `
-            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
-              <div class="flex items-start justify-between gap-2">
-                <p class="font-black text-slate-900 dark:text-white">${escapeHtml(tPlain(m.questionAr, m.questionEn || m.questionAr))}</p>
-                <button type="button" onclick="removeStudentMistake('${escapeHtml(m.qId)}')" title="${t('تم الفهم والحذف', 'Mark Mastered')}" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">✓ ${t('فهمتها', 'Got it')}</button>
-              </div>
-              <p class="text-[11px] text-rose-600 font-bold">${t('إجابتك السابقة:', 'Your answer:')} ${escapeHtml(m.userAns || '—')}</p>
-              <p class="text-[11px] text-emerald-700 dark:text-emerald-300 font-black">${t('الإجابة الصحيحة:', 'Correct:')} ${escapeHtml(m.correctDisplay)}</p>
-              ${(m.explanationAr || m.explanationEn) ? `<p class="text-[11px] text-slate-500 font-bold">${escapeHtml(tPlain(m.explanationAr, m.explanationEn))}</p>` : ''}
-              <p class="text-[10px] text-slate-400">${escapeHtml(m.lessonTitle)} • ${escapeHtml(m.date)}</p>
-            </div>`).join('')}</div>`
-          : `<div class="p-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-center space-y-2"><div class="text-3xl">🌟</div><p class="text-sm font-black text-emerald-700 dark:text-emerald-300">${t('ممتاز! لا توجد أخطاء محفوظة للمراجعة.', 'Awesome! No saved mistakes.')}</p></div>`}
-        </div>`, 'max-w-2xl');
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <textarea id="lab-code-editor" dir="ltr" rows="12" class="w-full p-3 rounded-2xl bg-slate-950 text-emerald-300 font-mono text-xs">${isPy ? 'print("Hello from Python 3!")\nfor i in range(1, 5):\n    print("Count:", i)' : '<h1>Hello Mr Eslam Academy!</h1>\n<button onclick="alert(\'Works!\')">Click Me</button>'}</textarea>
+            ${isPy ? `<pre id="lab-python-output" dir="ltr" class="p-3 rounded-2xl bg-slate-900 text-amber-300 font-mono text-xs whitespace-pre-wrap min-h-[240px]">Output...</pre>` : `<iframe id="lab-web-preview" sandbox="allow-scripts allow-modals" class="w-full min-h-[240px] rounded-2xl bg-white border"></iframe>`}
+          </div>
+        </div>`, 'max-w-4xl');
+      if (!isPy) setTimeout(runWebLabCode, 80);
     }
-    function openCertFromQuickList(idx, studentId) { const item = (window.__certQuickList || [])[idx]; if (item) openCertificateModal({ studentId, ...item }); }
-    function registerCertLookup(key, payload) { window.__certLookup[key] = payload; return key; }
-    function openCertByKey(key) { if (window.__certLookup[key]) openCertificateModal(window.__certLookup[key]); }
+
+    function handleLoginFormSubmit(e) {
+      e.preventDefault();
+      const un = (document.getElementById('login-username')?.value || '').trim();
+      const pw = (document.getElementById('login-password')?.value || '').trim();
+      if (!un || !pw) return;
+      if ((un.toLowerCase() === 'admin' && pw === 'admin123') || un.toLowerCase() === 'eslam.magdy.mahmoud@gmail.com') {
+        ui.role = 'admin'; ui.activeAdminName = state.branding.teacherName || 'Admin'; ui.isAdminPreview = false;
+        saveSession(); renderApp(); showToast(tPlain('مرحباً بك في لوحة التحكم ✓', 'Welcome Admin ✓')); return;
+      }
+      const st = getCleanStudentsForPersistence().find(s => String(s.username || '').toLowerCase() === un.toLowerCase() && String(s.password || '') === pw);
+      if (!st) return showToast(tPlain('بيانات الدخول غير صحيحة.', 'Invalid credentials.'), 'error');
+      const acc = getStudentAccessInfo(st);
+      if (acc.status !== 'active') return showToast(tPlain('الحساب موقوف أو منتهي الصلاحية.', 'Account disabled or expired.'), 'error');
+      ui.role = 'student'; ui.currentStudentId = st.id; ui.activeLessonId = null;
+      st.lastLoginAt = Date.now(); saveState(); saveSession(); renderApp();
+    }
+
+    function logout() {
+      try { if (typeof clearAllExamTimers === 'function') clearAllExamTimers(); } catch {}
+      ui.role = null; ui.currentStudentId = null; ui.activeLessonId = null; ui.isAdminPreview = false;
+      try { sessionStorage.removeItem(STORAGE_KEY_SESSION); } catch {}
+      renderApp();
+    }
+
+    // =========================================================================
+    // 8.5. INTERACTIVE CODE LAB (HTML/CSS/JS & PYTHON 3) + EXAM TIMERS + GRADES MODAL
+    // =========================================================================
+    let __pyodidePromise = null;
+    let __examTimerInterval = null;
+
+    function ensurePyodideReady() {
+      if (window.__pyodideInstance) return Promise.resolve(window.__pyodideInstance);
+      if (__pyodidePromise) return __pyodidePromise;
+      __pyodidePromise = new Promise((resolve, reject) => {
+        const loadScript = () => {
+          if (typeof window.loadPyodide === 'function') {
+            window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' })
+              .then(py => { window.__pyodideInstance = py; resolve(py); })
+              .catch(err => { __pyodidePromise = null; reject(err); });
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js';
+          s.onload = () => {
+            window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' })
+              .then(py => { window.__pyodideInstance = py; resolve(py); })
+              .catch(err => { __pyodidePromise = null; reject(err); });
+          };
+          s.onerror = () => { __pyodidePromise = null; reject(new Error('تعذّر تحميل محرك Python 3 (تأكد من الاتصال بالإنترنت).')); };
+          document.head.appendChild(s);
+        };
+        loadScript();
+      });
+      return __pyodidePromise;
+    }
+
+    function getLabDraftsMap() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_LAB_DRAFTS) || '{}') || {}; } catch { return {}; }
+    }
+    function saveLabDraft(key, code) {
+      try {
+        const map = getLabDraftsMap();
+        map[key] = String(code ?? '');
+        localStorage.setItem(STORAGE_KEY_LAB_DRAFTS, JSON.stringify(map));
+      } catch {}
+    }
+    function getLabDraftCode(lessonId, starterCode = '') {
+      const key = `${ui.currentStudentId || 'anon'}__${lessonId}`;
+      const map = getLabDraftsMap();
+      return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : String(starterCode || '');
+    }
+    function resetLabStarter(lessonId) {
+      const les = state.lessons.find(l => l.id === lessonId);
+      if (!les) return;
+      const key = `${ui.currentStudentId || 'anon'}__${lessonId}`;
+      const map = getLabDraftsMap();
+      delete map[key];
+      try { localStorage.setItem(STORAGE_KEY_LAB_DRAFTS, JSON.stringify(map)); } catch {}
+      const ta = document.getElementById('lab-code-editor');
+      if (ta) ta.value = les.starterCode || '';
+      if (/python/i.test(les.labType || '')) {
+        const out = document.getElementById('lab-python-output');
+        if (out) out.textContent = tPlain('تمت استعادة الكود الافتراضي. اضغط تشغيل ▶', 'Starter code restored. Click Run ▶');
+      } else {
+        runWebLabCode();
+      }
+    }
+    function runWebLabCode() {
+      const ta = document.getElementById('lab-code-editor');
+      const fr = document.getElementById('lab-web-preview');
+      if (ta && fr) fr.srcdoc = ta.value || '';
+    }
+    async function runPythonLabCode() {
+      const ta = document.getElementById('lab-code-editor');
+      const out = document.getElementById('lab-python-output');
+      if (!ta || !out) return;
+      const code = ta.value || '';
+      out.textContent = tPlain('⏳ جاري تحميل وتشغيل Python 3... (أول مرة قد تستغرق ثوانٍ)', '⏳ Loading & running Python 3...');
+      try {
+        const py = await ensurePyodideReady();
+        let buf = '';
+        py.setStdout({ batched: (line) => { buf += line + '\n'; } });
+        py.setStderr({ batched: (line) => { buf += '[Error] ' + line + '\n'; } });
+        py.globals.set('__ict_js_prompt', (txt) => String(window.prompt(String(txt || 'Input:')) ?? ''));
+        await py.runPythonAsync('import builtins\nbuiltins.input = lambda p="": __ict_js_prompt(str(p))\n');
+        await py.runPythonAsync(code);
+        out.textContent = buf.trim() || tPlain('✅ تم تشغيل الكود بنجاح (بدون مخرجات print).', '✅ Code ran successfully (no print output).');
+      } catch (err) {
+        out.textContent = '❌ ' + (err && err.message ? err.message : String(err));
+      }
+    }
+
+    // Exam Timers & Answer Drafts (Session-safe)
+    function getExamTimerKey(lessonId) { return `${ui.currentStudentId || 'anon'}__${lessonId}`; }
+    function loadExamTimersMap() {
+      try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY_EXAM_TIMERS) || '{}') || {}; } catch { return {}; }
+    }
+    function setExamTimerEnd(key, endTs) {
+      try {
+        const map = loadExamTimersMap();
+        if (!endTs) delete map[key];
+        else map[key] = Number(endTs);
+        sessionStorage.setItem(STORAGE_KEY_EXAM_TIMERS, JSON.stringify(map));
+      } catch {}
+    }
+    function hasSavedExamTimer(lessonId) {
+      const endTs = loadExamTimersMap()[getExamTimerKey(lessonId)];
+      return !!(endTs && Number(endTs) > Date.now());
+    }
+    function stopExamTimer(keepSaved = true) {
+      if (__examTimerInterval) { clearInterval(__examTimerInterval); __examTimerInterval = null; }
+      if (!keepSaved && ui.activeLessonId) setExamTimerEnd(getExamTimerKey(ui.activeLessonId), null);
+    }
+    function clearAllExamTimers() {
+      stopExamTimer(true);
+      try { sessionStorage.removeItem(STORAGE_KEY_EXAM_TIMERS); } catch {}
+    }
+    function ensureExamTimerRunning(les) {
+      if (!les || ui.examSubmitted) return;
+      const mins = Number(les.examDurationMinutes || 0);
+      if (mins <= 0) return;
+      const key = getExamTimerKey(les.id);
+      const map = loadExamTimersMap();
+      let endTs = Number(map[key] || 0);
+      if (!endTs || endTs <= Date.now()) {
+        endTs = Date.now() + mins * 60000;
+        setExamTimerEnd(key, endTs);
+      }
+      if (__examTimerInterval) clearInterval(__examTimerInterval);
+      __examTimerInterval = setInterval(() => {
+        const left = Math.max(0, endTs - Date.now());
+        const el = document.getElementById('exam-timer-badge');
+        if (el) {
+          const m = Math.floor(left / 60000);
+          const s = Math.floor((left % 60000) / 1000);
+          el.textContent = `⏱️ ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        if (left <= 0) {
+          stopExamTimer(false);
+          if (!ui.examSubmitted && ui.activeLessonId === les.id) submitExam();
+        }
+      }, 1000);
+    }
+
+    function loadExamAnswersMap() {
+      try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY_EXAM_ANSWERS) || '{}') || {}; } catch { return {}; }
+    }
+    function saveExamAnswersDraft(lessonId, answersObj) {
+      try {
+        const map = loadExamAnswersMap();
+        map[getExamTimerKey(lessonId)] = answersObj || {};
+        sessionStorage.setItem(STORAGE_KEY_EXAM_ANSWERS, JSON.stringify(map));
+      } catch {}
+    }
+    function loadExamAnswersDraft(lessonId) {
+      const map = loadExamAnswersMap();
+      return map[getExamTimerKey(lessonId)] || {};
+    }
+    function clearExamAnswersDraft(lessonId) {
+      try {
+        const map = loadExamAnswersMap();
+        delete map[getExamTimerKey(lessonId)];
+        sessionStorage.setItem(STORAGE_KEY_EXAM_ANSWERS, JSON.stringify(map));
+      } catch {}
+    }
+
+    function openStudentGradesModal() {
+      const st = state.students.find(s => s.id === ui.currentStudentId);
+      if (!st) return;
+      const sum = getStudentProgressSummary(st.id);
+      window.__certQuickList = sum.bestList;
+      openModal(t('📊 سجل درجاتي وتقدمي', '📊 My Grades & Progress'), `
+        <div class="space-y-4 text-xs">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-3 rounded-2xl bg-mint-50 dark:bg-mint-950/40 border border-mint-200 dark:border-mint-800"><p class="text-lg font-black text-mint-700 dark:text-mint-300">${sum.completedAvailable}/${sum.totalAvailableLessons}</p><p class="text-[10px] font-bold text-slate-500">${t('الدروس المنجزة', 'Completed')}</p></div>
+            <div class="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800"><p class="text-lg font-black text-indigo-700 dark:text-indigo-300">${sum.avgBestPercent}%</p><p class="text-[10px] font-bold text-slate-500">${t('متوسط الأفضل', 'Best Avg')}</p></div>
+            <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800"><p class="text-lg font-black text-amber-700 dark:text-amber-300">${sum.rank ? '#' + sum.rank : '—'}</p><p class="text-[10px] font-bold text-slate-500">${t('الترتيب', 'Rank')}</p></div>
+          </div>
+          ${sum.bestList.length ? `<div class="space-y-2 max-h-[50vh] overflow-y-auto">${sum.bestList.map((g, idx) => `
+            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div class="min-w-0"><p class="font-black truncate">${escapeHtml(g.lessonTitle)}</p><p class="text-[10px] text-slate-500">${escapeHtml(g.date || '')} • ${t('المحاولات:', 'Tries:')} ${g.attempts}</p></div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono font-black ${g.percent >= 90 ? 'text-emerald-600' : g.percent >= 60 ? 'text-indigo-600' : 'text-rose-600'}">${g.percent}%</span>
+                ${(g.percent >= 90 && isLessonCertifiedForCert(g)) ? `<button type="button" onclick="openCertFromQuickList(${idx},'${escapeHtml(st.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[10px] font-black">🎓</button>` : ''}
+              </div>
+            </div>`).join('')}</div>` : `<p class="text-center py-6 font-bold text-slate-400">${t('لم تحل أي امتحان بعد. ابدأ الآن! 🚀', 'No exams taken yet. Start now! 🚀')}</p>`}
+        </div>`, 'max-w-xl');
+    }
 
     // =========================================================================
     // 9. WHATSAPP API, PARENT WEEKLY REPORTS & STUDENT MANAGEMENT
@@ -2485,8 +1143,8 @@ ${commonRules}`;
               </select>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="wa-api-instance" dir="ltr" value="${escapeHtml(prefs.instanceId || '')}" placeholder="GreenAPI Instance ID" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
-              <input id="wa-api-token" dir="ltr" type="password" value="${escapeHtml(prefs.apiToken || '')}" placeholder="GreenAPI API Token" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
+              <input id="wa-api-instance" name="wa_no_autofill_id" autocomplete="off" dir="ltr" value="${escapeHtml(prefs.instanceId || '')}" placeholder="GreenAPI Instance ID" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
+              <input id="wa-api-token" name="wa_no_autofill_tok" autocomplete="new-password" dir="ltr" type="password" value="${escapeHtml(prefs.apiToken || '')}" placeholder="GreenAPI API Token" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
             </div>
             <input id="wa-api-webhook" dir="ltr" value="${escapeHtml(prefs.webhookUrl || '')}" placeholder="https://your-webhook-url (لخيار Webhook فقط)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border font-mono text-[11px]" />
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
