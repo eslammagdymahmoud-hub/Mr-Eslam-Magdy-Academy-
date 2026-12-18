@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -147,9 +147,10 @@
     const STORAGE_KEY_EXAM_TIMERS = 'ict_academy_exam_timers_v1';
     const STORAGE_KEY_EXAM_ANSWERS = 'ict_academy_exam_answers_v1';
     const ADMIN_PREVIEW_STUDENT_ID = '__admin_preview__';
-
-    const DEFAULT_TAB_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" class="w-full h-full" aria-hidden="true"><rect x="1" y="1" width="126" height="126" rx="28" fill="#f6f5f0" stroke="#cbd5e1" stroke-width="2" /><path fill="#164d7e" d="M40 32 L14 59 Q9 64 14 69 L40 96 Z" /><path fill="#164d7e" d="M88 32 L114 59 Q119 64 114 69 L88 96 Z" /><path fill="#082444" d="M46 24 H82 V40 H64 L46 64 Z" /><path fill="#164d7e" d="M46 73 L59 55 V69 L46 86 Z" /><path fill="#082444" d="M46 104 V94 L64 70 V56 H79 V71 H64 V88 H82 V104 Z" /></svg>`;
-
+    const FIREBASE_DB_URL = 'https://eslam-ict-academy-default-rtdb.europe-west1.firebasedatabase.app';
+    const FIREBASE_STATE_ENDPOINT = `${FIREBASE_DB_URL}/ict_academy_state_v3.json`;
+    const DEFAULT_TAB_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" class="w-full h-full" aria-hidden="true"><rect x="1" y="1" width="126" height="126" rx="28" fill="#f6f5f0" stroke="#cbd5e1" stroke-width="2"/><path fill="#164d7e" d="M40 32 L14 59 Q9 64 14 69 L40 96 Z"/><path fill="#164d7e" d="M88 32 L114 59 Q119 64 114 69 L88 96 Z"/><path fill="#082444" d="M46 24 H82 V40 H64 L46 64 Z"/><path fill="#164d7e" d="M46 73 L59 55 V69 L46 86 Z"/><path fill="#082444" d="M46 104 V94 L64 70 V56 H79 V71 H64 V88 H82 V104 Z"/></svg>`;
+    let __cloudSyncStatus = 'idle'; // idle | syncing | synced | offline
     const GRADES = [
       { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Grade 4' },
       { id: 'p5', ar: 'الصف الخامس الابتدائي', en: 'Grade 5' },
@@ -411,17 +412,83 @@
 
     async function saveState() {
       try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state)); } catch {}
-      return true;
+      // مزامنة فورية في الخلفية مع Firebase Realtime Database
+      try {
+        __cloudSyncStatus = 'syncing';
+        updateSyncBadgeDOM();
+        const payload = {
+          ...state,
+          students: getCleanStudentsForPersistence(),
+          updatedAt: Date.now()
+        };
+        const res = await fetch(FIREBASE_STATE_ENDPOINT, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        __cloudSyncStatus = 'synced';
+        updateSyncBadgeDOM();
+        return true;
+      } catch (err) {
+        console.warn('Firebase sync failed (saved locally):', err);
+        __cloudSyncStatus = 'offline';
+        updateSyncBadgeDOM();
+        return false;
+      }
     }
 
-    async function pullStateFromCloud() { updateSyncBadgeDOM(); }
-    async function pushStateToCloud() { await saveState(); showToast(tPlain('تم الحفظ محلياً ✓', 'Saved locally ✓')); }
-    async function pullV4AdminData() { updateSyncBadgeDOM(); }
+    async function pullStateFromCloud(silent = false) {
+      try {
+        __cloudSyncStatus = 'syncing';
+        updateSyncBadgeDOM();
+        const res = await fetch(FIREBASE_STATE_ENDPOINT, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const remote = await res.json();
+        if (remote && typeof remote === 'object' && (remote.branding || remote.units || remote.students)) {
+          state = {
+            ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+            ...remote,
+            branding: { ...DEFAULT_STATE.branding, ...(remote.branding || {}) }
+          };
+          try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state)); } catch {}
+          __cloudSyncStatus = 'synced';
+          updateSyncBadgeDOM();
+          renderApp();
+          if (!silent) showToast(tPlain('تم تحديث البيانات من السحابة بنجاح ✓', 'Synced from cloud ✓'));
+          return true;
+        }
+        __cloudSyncStatus = 'synced';
+        updateSyncBadgeDOM();
+        return true;
+      } catch (err) {
+        console.warn('Firebase pull failed:', err);
+        __cloudSyncStatus = 'offline';
+        updateSyncBadgeDOM();
+        if (!silent) showToast(tPlain('تعذّر الاتصال بالسحابة حالياً (تعمل محلياً).', 'Cloud unreachable (working locally).'), 'info');
+        return false;
+      }
+    }
+
+    async function pushStateToCloud(silent = false) {
+      const ok = await saveState();
+      if (!silent) {
+        if (ok) showToast(tPlain('تم رفع وحفظ كل البيانات على السحابة بنجاح ☁️✓', 'Uploaded to cloud ☁️✓'));
+        else showToast(tPlain('تم الحفظ محلياً (تعذّر الرفع للسحابة حالياً).', 'Saved locally (cloud failed).'), 'info');
+      }
+      return ok;
+    }
+
+    async function pullV4AdminData(silent = false) { return pullStateFromCloud(silent); }
     function isV4PrivacyActive() { return false; }
     function checkUrlForCertVerification() {}
     function updateSyncBadgeDOM() {
       const el = document.getElementById('cloud-sync-badge');
-      if (el) el.textContent = '☁️ Ready';
+      if (!el) return;
+      if (__cloudSyncStatus === 'syncing') { el.textContent = '🔄 Syncing...'; el.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-black'; }
+      else if (__cloudSyncStatus === 'synced') { el.textContent = '☁️ Synced'; el.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-black'; }
+      else if (__cloudSyncStatus === 'offline') { el.textContent = '⚠️ Local'; el.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-black'; }
+      else { el.textContent = '☁️ Ready'; el.className = 'hidden md:inline-flex px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-black'; }
     }
     function refreshIcons() {
       try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch {}
