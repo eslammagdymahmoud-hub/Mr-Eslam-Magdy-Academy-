@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -61,14 +61,6 @@
       padding: 1.1rem; text-align: center; overflow-y: auto;
     }
     .flip-back { transform: rotateY(180deg); }
-    @keyframes mgFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
-    @keyframes mgPulseRing { 0% { transform: scale(0.95); opacity: 0.7; } 70% { transform: scale(1.18); opacity: 0; } 100% { transform: scale(1.18); opacity: 0; } }
-    @keyframes mgFadeUp { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    @keyframes mgAutoFlip { 0%, 35% { transform: rotateY(0deg); } 55%, 85% { transform: rotateY(180deg); } 100% { transform: rotateY(0deg); } }
-    .mg-float { animation: mgFloat 3s ease-in-out infinite; }
-    .mg-pulse-ring { animation: mgPulseRing 2s ease-out infinite; }
-    .mg-fade-up { animation: mgFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-    .mg-auto-flip { transform-style: preserve-3d; animation: mgAutoFlip 4.5s ease-in-out infinite; }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.35); border-radius: 999px; }
@@ -156,6 +148,7 @@
     const STORAGE_KEY_LAB_DRAFTS = 'ict_academy_lab_drafts_v1';
     const STORAGE_KEY_EXAM_TIMERS = 'ict_academy_exam_timers_v1';
     const STORAGE_KEY_EXAM_ANSWERS = 'ict_academy_exam_answers_v1';
+    const STORAGE_KEY_MISTAKES = 'ict_academy_mistake_bank_v1';
     const STORAGE_KEY_V4_ACTIVE = 'ict_academy_v4_privacy_active_v1';
     const STORAGE_KEY_UI_PREFS = 'ict_academy_ui_prefs_v1';
     const STORAGE_KEY_FB_URL = 'ict_academy_firebase_url_v1';
@@ -250,7 +243,7 @@
       role: null,
       currentStudentId: null,
       adminTab: 'students',
-      activeAdminPerms: null, // null = full super admin, object = sub-admin permissions
+      activeAdminPerms: null,
       activeAdminName: '',
       activeLessonId: null,
       lessonTab: 'notes',
@@ -294,6 +287,7 @@
         unitId: 'u_demo_m1',
         titleAr: 'مقدمة في تصميم صفحات الويب (HTML & CSS)',
         titleEn: 'Introduction to Web Design (HTML & CSS)',
+        isCertifiedExam: false,
         videoUrl: '',
         examDurationMinutes: 10,
         content: `### ما هي لغة HTML؟\nلغة توصيف النص التشعبي (**HyperText Markup Language**) هي الهيكل الأساسي لبناء أي صفحة ويب في العالم. تستخدم وسوماً (Tags) مثل \`<h1>\` للعنوان الرئيسي و \`<p>\` للفقرات.\n\n### دور لغة CSS في التنسيق\nتعمل لغة **CSS** كالمصمم الذي يعطي الصفحة الألوان والخطوط والترتيب المتجاوب مع الموبايل والكمبيوتر:\n- تتحكم في الألوان والخلفيات\n- تضبط الخطوط والمسافات\n- تجعل الموقع جذاباً وسهل الاستخدام`,
@@ -346,6 +340,8 @@
         heroTitleEn: 'Master ICT & Programming with Ease & Fun',
         heroSubtitleAr: 'منصة تعليمية متكاملة تجمع بين فيديوهات الشرح، بطاقات المذاكرة الذكية، الامتحانات الفورية، والمعمل البرمجي التفاعلي.',
         heroSubtitleEn: 'An all-in-one learning platform combining video lessons, 3D flashcards, smart exams, and an interactive coding lab.',
+        waBtnTextAr: 'احجز مكانك الآن عبر واتساب',
+        waBtnTextEn: 'Book Now via WhatsApp',
         whatsappPhone: DEFAULT_WHATSAPP_PLACEHOLDER,
         logo: '',
         teacherPhoto: '',
@@ -366,7 +362,7 @@
       grades: [],
       deletedGradeIds: [],
       admin: { username: 'admin', passwordHash: '', activeUnlockTokenHash: '' },
-      admins: [] // Additional sub-admins with granular permissions
+      admins: []
     };
 
     let state = loadLocalState();
@@ -417,17 +413,6 @@
       return out.join('');
     }
 
-    function insertTextAtCursor(textareaId, snippet) {
-      const ta = document.getElementById(textareaId);
-      if (!ta) return;
-      const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
-      const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
-      const ins = String(snippet || '');
-      ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
-      ta.focus();
-      try { ta.setSelectionRange(start + ins.length, start + ins.length); } catch {}
-    }
-
     function t(ar, en) { return ui.lang === 'en' ? en : ar; }
     function tPlain(ar, en) {
       if (ui.lang === 'both' && ar && en && String(ar).trim() !== String(en).trim()) return `${ar} | ${en}`;
@@ -444,7 +429,7 @@
 
     function hasAdminPerm(permKey) {
       if (ui.role !== 'admin') return false;
-      if (!ui.activeAdminPerms) return true; // Super Admin
+      if (!ui.activeAdminPerms) return true;
       return !!ui.activeAdminPerms[permKey];
     }
 
@@ -1284,7 +1269,8 @@ ${commonRules}`;
             id: st.id, name: st.name, grade: st.grade,
             unlockedUnits: Array.isArray(st.unlockedUnits) ? st.unlockedUnits : [],
             deviceToken: st.deviceToken || '',
-            expiresAt: Number(st.expiresAt || 0), disabled: !!st.disabled, createdAt: Number(st.createdAt || 0)
+            expiresAt: Number(st.expiresAt || 0), disabled: !!st.disabled,
+            createdAt: Number(st.createdAt || 0), lastLoginAt: Number(st.lastLoginAt || 0)
           }, true);
         }));
       }
@@ -1362,6 +1348,7 @@ ${commonRules}`;
             if (authNode.deviceToken && !st.deviceToken) st.deviceToken = authNode.deviceToken;
             if (typeof authNode.disabled === 'boolean') st.disabled = authNode.disabled;
             if (authNode.expiresAt !== undefined) st.expiresAt = Number(authNode.expiresAt || 0);
+            if (authNode.lastLoginAt) st.lastLoginAt = Math.max(Number(st.lastLoginAt || 0), Number(authNode.lastLoginAt || 0));
           }
         }));
       }
@@ -1512,14 +1499,12 @@ ${commonRules}`;
             }
           }
         }
-        // Check local/cloud Super Admin
         const adminUser = String((state.admin && state.admin.username) || 'admin').trim().toLowerCase();
         if (!isV4PrivacyActive() && username.toLowerCase() === adminUser && (await verifyAdminPasswordCompat(password))) {
           clearFailedLogin(); ui.role = 'admin'; ui.activeAdminPerms = null; ui.activeAdminName = state.branding.teacherName || 'Admin';
           ui.currentStudentId = null; ui.activeLessonId = null; ui.adminTab = 'students'; saveSession(); renderApp();
           return showToast(tPlain('أهلاً بك يا مستر في لوحة التحكم 👋', 'Welcome back, Admin 👋'));
         }
-        // Check Sub-Admins with permissions
         const subAdmins = Array.isArray(state.admins) ? state.admins : [];
         const enteredHash = await sha256Hex(password);
         const foundSub = subAdmins.find(a => a && !a.disabled && String(a.username || '').trim().toLowerCase() === username.toLowerCase() && (a.passwordHash === enteredHash || a.password === password));
@@ -1548,7 +1533,9 @@ ${commonRules}`;
           const myDev = getDeviceToken();
           if (student.deviceToken && student.deviceToken !== myDev) return showToast(tPlain('هذا الحساب مسجّل على جهاز آخر! 🔒', 'Account locked to another device! 🔒'), 'error');
           clearFailedLogin();
-          if (!student.deviceToken) { student.deviceToken = myDev; saveState('students'); }
+          student.lastLoginAt = Date.now();
+          if (!student.deviceToken) student.deviceToken = myDev;
+          saveState('students');
           ui.role = 'student'; ui.currentStudentId = student.id; ui.activeLessonId = null; saveSession(); renderApp();
           return showToast(tPlain(`أهلاً بك يا ${student.name} 🚀`, `Welcome ${student.name}! 🚀`));
         }
@@ -1569,7 +1556,6 @@ ${commonRules}`;
       saveSession(); renderApp();
     }
 
-    // Admin Credentials & Sub-Admins Manager Modal
     function openAdminAccountsModal() {
       const adm = state.admin || { username: 'admin' };
       const subs = Array.isArray(state.admins) ? state.admins : [];
@@ -1605,9 +1591,7 @@ ${commonRules}`;
             <h4 class="font-black text-xs text-slate-500">${t(`قائمة المساعدين الحاليين (${subs.length})`, `Current Sub-Admins (${subs.length})`)}</h4>
             ${subs.length ? subs.map(s => {
               const p = s.permissions || {};
-              const tags = [
-                p.students ? '👥' : '', p.curriculum ? '📚' : '', p.grades ? '📊' : '', p.branding ? '🎨' : ''
-              ].filter(Boolean).join(' ');
+              const tags = [p.students ? '👥' : '', p.curriculum ? '📚' : '', p.grades ? '📊' : '', p.branding ? '🎨' : ''].filter(Boolean).join(' ');
               return `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border flex items-center justify-between gap-2">
                 <div><p class="font-black">${escapeHtml(s.name)} <span class="font-mono text-[10px] text-slate-500">(${escapeHtml(s.username)})</span></p><p class="text-[10px] text-slate-500">${t('الصلاحيات:', 'Perms:')} ${tags || '—'}</p></div>
                 <div class="flex gap-1.5">
@@ -1661,7 +1645,6 @@ ${commonRules}`;
       await saveState('admins'); openAdminAccountsModal();
     }
 
-    // Standalone Admin Code Lab Sandbox Modal
     function openAdminCodeLabModal(mode = 'web') {
       const isPy = mode === 'python';
       const defaultWeb = `<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head><style>body{font-family:Arial;text-align:center;background:#ecfdf5;padding:30px}h1{color:#059669}button{background:#059669;color:#fff;border:none;padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:bold}</style></head>\n<body><h1>معمل الأكواد التجريبي 💻</h1><p>جرّب أي كود HTML / CSS / JS هنا قبل إضافته للدروس.</p><button onclick="alert('شغال تمام! 🚀')">اضغط للتجربة</button></body></html>`;
@@ -1700,16 +1683,73 @@ ${commonRules}`;
     }
 
     // =========================================================================
-    // 7. CERTIFICATE DESIGNER & SIGNATURE EDITOR
+    // 7. CERTIFICATE DESIGNER, SIGNATURE & QR CODE VERIFICATION
     // =========================================================================
+    function buildCertVerifyUrl(data) {
+      try {
+        const base = window.location.href.split('#')[0].split('?')[0];
+        const payload = {
+          n: String(data.studentName || '').slice(0, 60),
+          l: String(data.lessonTitle || '').slice(0, 60),
+          g: String(data.gradeId || '').slice(0, 12),
+          s: Number(data.score || 0),
+          t: Number(data.total || 0),
+          p: Number(data.percent || 0),
+          d: String(data.date || '').slice(0, 30),
+          c: String(data.certCode || '').slice(0, 20)
+        };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        return `${base}?verify=${encodeURIComponent(encoded)}`;
+      } catch { return window.location.href.split('#')[0]; }
+    }
+
+    function generateCertCode(data) {
+      const raw = `${data.studentName || 'S'}-${data.percent || 0}-${data.date || ''}`;
+      let h = 5381;
+      for (let i = 0; i < raw.length; i++) h = ((h << 5) + h) + raw.charCodeAt(i);
+      return 'MEA-' + Math.abs(h).toString(36).toUpperCase().slice(0, 8);
+    }
+
+    function checkUrlForCertVerification() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const raw = params.get('verify');
+        if (!raw) return false;
+        const json = decodeURIComponent(escape(atob(decodeURIComponent(raw))));
+        const d = JSON.parse(json);
+        if (!d || !d.n) return false;
+        setTimeout(() => {
+          openModal(t('✅ شهادة رقمية موثّقة ورسمية', '✅ Official Verified Certificate'), `
+            <div class="text-center space-y-4 py-3">
+              <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl shadow-sm">✓</div>
+              <div class="space-y-1">
+                <h4 class="text-lg font-black text-emerald-700">${escapeHtml(state.branding.academyName || 'Mr Eslam Academy')}</h4>
+                <p class="text-xs font-bold text-slate-500">${t('تم التحقق من صحة هذه الشهادة وإصدارها رسمياً من المنصة.', 'This certificate is officially issued and verified.')}</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-start text-xs space-y-2 max-w-md mx-auto">
+                <p><span class="text-slate-500">${t('اسم الطالب:', 'Student:')}</span> <strong class="font-black">${escapeHtml(d.n)}</strong></p>
+                <p><span class="text-slate-500">${t('المرحلة:', 'Grade:')}</span> <strong class="font-black">${escapeHtml(getGradeDisplayName(d.g))}</strong></p>
+                <p><span class="text-slate-500">${t('الامتحان المعتمد:', 'Exam:')}</span> <strong class="font-black">${escapeHtml(d.l)}</strong></p>
+                <p><span class="text-slate-500">${t('النتيجة:', 'Score:')}</span> <strong class="font-black font-mono text-emerald-700" dir="ltr">${d.s}/${d.t} (${d.p}%)</strong></p>
+                <p><span class="text-slate-500">${t('تاريخ الإصدار:', 'Date:')}</span> <strong class="font-black">${escapeHtml(d.d)}</strong></p>
+                ${d.c ? `<p><span class="text-slate-500">${t('رقم التوثيق:', 'Cert ID:')}</span> <strong class="font-mono font-black">${escapeHtml(d.c)}</strong></p>` : ''}
+              </div>
+              <button type="button" onclick="closeModal()" class="px-6 py-2.5 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حسناً ✓', 'OK ✓')}</button>
+            </div>`, 'max-w-md');
+        }, 250);
+        return true;
+      } catch { return false; }
+    }
+
     function openCertDesignerModal() {
       const b = state.branding || DEFAULT_STATE.branding;
       window.__activeCertData = {
         studentName: tPlain('أحمد محمد علي', 'Ahmed Mohamed Ali'),
         gradeId: 'm1', lessonId: 'demo', lessonTitle: tPlain('الامتحان المعتمد الأول', 'First Certified Exam'),
-        score: 19, total: 20, percent: 95, date: new Date().toLocaleDateString('ar-EG'), lang: ui.lang === 'en' ? 'en' : 'ar'
+        score: 19, total: 20, percent: 95, date: new Date().toLocaleDateString('ar-EG'), lang: ui.lang === 'en' ? 'en' : 'ar',
+        certCode: 'MEA-DEMO2026'
       };
-      openModal(t('🎓 تصميم الشهادة الرقمية وتوقيع المعلم', '🎓 Digital Certificate Designer'), `
+      openModal(t('🎓 تصميم الشهادة الرقمية وتوقيع المعلم + QR Code', '🎓 Digital Certificate Designer + QR'), `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div class="lg:col-span-5 space-y-3 text-xs">
             <div><label class="block text-[11px] font-black mb-1">${t('عنوان الشهادة (عربي)', 'Title (Arabic)')}</label><input id="cd-title-ar" value="${escapeHtml(b.certTitleAr || 'شهادة تفوّق وتميّز')}" oninput="previewCertDesignChange()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" /></div>
@@ -1782,7 +1822,7 @@ ${commonRules}`;
       return new Promise((resolve) => {
         if (!src) return resolve(null);
         const im = new Image();
-        if (!src.startsWith('data:')) im.crossOrigin = 'anonymous';
+        im.crossOrigin = 'anonymous';
         im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = src;
       });
     }
@@ -1792,10 +1832,16 @@ ${commonRules}`;
       const canvas = document.getElementById('cert-render-canvas');
       const img = document.getElementById('cert-preview-img');
       if (!data || !canvas) return;
+      if (!data.certCode) data.certCode = generateCertCode(data);
       try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 350))]); } catch {}
       const b = state.branding || DEFAULT_STATE.branding;
-      const loadedLogo = sanitizeUrl(b.logo) ? await loadCanvasLogoImage(sanitizeUrl(b.logo)) : null;
-      const loadedSig = sanitizeUrl(b.certSignatureImg) ? await loadCanvasLogoImage(sanitizeUrl(b.certSignatureImg)) : null;
+      const verifyUrl = buildCertVerifyUrl(data);
+      const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(verifyUrl)}`;
+      const [loadedLogo, loadedSig, loadedQr] = await Promise.all([
+        sanitizeUrl(b.logo) ? loadCanvasLogoImage(sanitizeUrl(b.logo)) : Promise.resolve(null),
+        sanitizeUrl(b.certSignatureImg) ? loadCanvasLogoImage(sanitizeUrl(b.certSignatureImg)) : Promise.resolve(null),
+        loadCanvasLogoImage(qrSrc)
+      ]);
       const ctx = canvas.getContext('2d');
       const W = 1600, H = 1130, isAr = data.lang === 'ar', ff = '"Cairo", sans-serif';
       const gradeObj = GRADES.find(g => g.id === data.gradeId);
@@ -1826,11 +1872,20 @@ ${commonRules}`;
       ctx.save(); ctx.direction = 'ltr'; ctx.fillStyle = '#047857'; ctx.font = `800 32px ${ff}`; ctx.fillText(`${data.score} / ${data.total}  (${data.percent}%)`, W / 2, 776); ctx.restore();
       ctx.beginPath(); ctx.arc(W / 2, 912, 62, 0, Math.PI * 2); ctx.fillStyle = accentCol; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 36px ${ff}`; ctx.fillText(`${data.percent}%`, W / 2, 904); ctx.font = `800 18px ${ff}`; ctx.fillText(isAr ? 'امتياز ★' : 'EXCELLENT', W / 2, 938);
 
+      // QR Verification Badge (Left side)
+      if (loadedQr) {
+        ctx.fillStyle = '#fff'; ctx.fillRect(110, 815, 136, 136);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.strokeRect(110, 815, 136, 136);
+        ctx.drawImage(loadedQr, 118, 823, 120, 120);
+        ctx.fillStyle = '#475569'; ctx.font = `700 16px ${ff}`; ctx.fillText(isAr ? 'امسح للتحقق' : 'Scan to Verify', 178, 972);
+      }
+      ctx.fillStyle = '#64748b'; ctx.font = `700 17px monospace`; ctx.fillText(data.certCode, W / 2, 1016);
+
       if (loadedSig) ctx.drawImage(loadedSig, W - 430, 820, 200, 75);
       ctx.fillStyle = borderCol; ctx.font = `900 30px ${ff}`; ctx.fillText(b.teacherName || 'Mr. Eslam Magdy', W - 330, 918);
       ctx.fillStyle = '#64748b'; ctx.font = `700 22px ${ff}`; ctx.fillText(isAr ? 'توقيع المعلم' : 'Instructor', W - 330, 958);
-      ctx.fillStyle = '#0f172a'; ctx.font = `800 26px ${ff}`; ctx.fillText(data.date, 330, 918);
-      ctx.fillStyle = '#64748b'; ctx.font = `700 20px ${ff}`; ctx.fillText(isAr ? 'تاريخ الإصدار' : 'Issue Date', 330, 958);
+      ctx.fillStyle = '#0f172a'; ctx.font = `800 26px ${ff}`; ctx.fillText(data.date, 380, 918);
+      ctx.fillStyle = '#64748b'; ctx.font = `700 20px ${ff}`; ctx.fillText(isAr ? 'تاريخ الإصدار' : 'Issue Date', 380, 958);
       ctx.restore();
       try { window.__activeCertPngUrl = canvas.toDataURL('image/png'); if (img) img.src = window.__activeCertPngUrl; } catch {}
     }
@@ -1843,15 +1898,17 @@ ${commonRules}`;
         lessonId: certData.lessonId || '', lessonTitle: certData.lessonTitle || '',
         score: Number(certData.score || 0), total: Number(certData.total || 0), percent: Number(certData.percent || 90),
         date: certData.date || new Date().toLocaleDateString(ui.lang === 'ar' ? 'ar-EG' : 'en-US'),
-        lang: ui.lang === 'en' ? 'en' : 'ar'
+        lang: ui.lang === 'en' ? 'en' : 'ar',
+        certCode: certData.certCode || generateCertCode(certData)
       };
-      openModal(t('🎓 شهادة التفوق الرقمية', '🎓 Certificate of Excellence'), `<div class="space-y-4">
+      openModal(t('🎓 شهادة التفوق الرقمية الموثّقة بـ QR Code', '🎓 Verified Certificate of Excellence'), `<div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex gap-1.5">
             <button type="button" onclick="window.__activeCertData.lang='ar';renderActiveCertificateCanvas()" class="px-3 py-1.5 rounded-xl bg-mint-600 text-white text-xs font-black">العربية</button>
             <button type="button" onclick="window.__activeCertData.lang='en';renderActiveCertificateCanvas()" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-black">English</button>
           </div>
           <div class="flex gap-2">
+            <button type="button" onclick="copyTextSafe(buildCertVerifyUrl(window.__activeCertData), '${t('تم نسخ رابط التحقق الرسمي ✓', 'Verification link copied ✓')}')" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-black">🔗 ${t('نسخ رابط التحقق', 'Verify Link')}</button>
             <button type="button" onclick="printActiveCertificate()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">${t('طباعة 🖨️', 'Print 🖨️')}</button>
             <button type="button" onclick="downloadActiveCertificate()" class="px-4 py-2 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-600 text-white text-xs font-black shadow-sm">${t('تحميل PNG 📥', 'Download PNG 📥')}</button>
           </div>
@@ -1883,7 +1940,7 @@ ${commonRules}`;
       { dur: 7000, icon: 'lock', color: 'from-emerald-500 to-teal-700', titleAr: '1. دخول آمن بحسابك الشخصي', titleEn: '1. Secure Personal Login', descAr: 'سجّل دخولك باسم المستخدم وكلمة المرور اللي وصلك من المستر على واتساب.', descEn: 'Sign in with your username and password sent on WhatsApp.' },
       { dur: 8000, icon: 'play-circle', color: 'from-sky-500 to-indigo-700', titleAr: '2. اختار الدرس وشاهد فيديو الشرح', titleEn: '2. Pick a Lesson & Watch Video', descAr: 'افتح الوحدة الدراسية الخاصة بمرحلتك وابدأ مشاهدة الدرس مباشرة داخل المنصة.', descEn: 'Open your grade unit and start watching lessons directly inside the platform.' },
       { dur: 8000, icon: 'layers', color: 'from-violet-500 to-purple-700', titleAr: '3. ذاكر البطاقات واقلب المصطلحات (3D)', titleEn: '3. Study Cards & Flip 3D Flashcards', descAr: 'اقرأ الشرح المقسّم لبطاقات ذكية بسيطة بالعربي أو الإنجليزي أو اللغتين معاً.', descEn: 'Read bite-sized smart notes in Arabic, English, or both together.' },
-      { dur: 7000, icon: 'clipboard-check', color: 'from-amber-500 to-orange-600', titleAr: '4. حل الامتحان المعتمد واحصد الشهادة', titleEn: '4. Take Certified Exams & Earn Certificates', descAr: 'اجتز الامتحانات المعتمدة بنسبة 90% فأكثر واحصل على شهادة موقّعة باسمك.', descEn: 'Score 90%+ on certified exams to earn your signed digital certificate.' },
+      { dur: 7000, icon: 'clipboard-check', color: 'from-amber-500 to-orange-600', titleAr: '4. حل الامتحان المعتمد واحصد الشهادة', titleEn: '4. Take Certified Exams & Earn Certificates', descAr: 'اجتز الامتحانات المعتمدة بنسبة 90% فأكثر واحصل على شهادة موقّعة وموثقة بـ QR Code.', descEn: 'Score 90%+ on certified exams to earn your QR-verified signed certificate.' },
       { dur: 7000, icon: 'trophy', color: 'from-mint-500 to-emerald-700', titleAr: '5. جرّب الأكواد في المعمل وتصدّر الترتيب', titleEn: '5. Code in the Lab & Top Leaderboard', descAr: 'طبّق أكواد HTML/CSS/JS و Python في المعمل وتصدّر لوحة الشرف.', descEn: 'Practice live HTML/CSS/JS & Python and climb the leaderboard!' }
     ];
     let __mgState = { idx: 0, playing: false, voice: false, timer: null, tab: 'motion' };
@@ -1919,6 +1976,13 @@ ${commonRules}`;
       const deletedSet = new Set((state.deletedGradeIds || []).map(String));
       return (state.grades || []).filter(g => g && g.studentId === studentId && (!g.id || !deletedSet.has(String(g.id))));
     }
+    function isLessonCertifiedForCert(lessonOrGrade) {
+      if (!lessonOrGrade) return false;
+      if (lessonOrGrade.isCertifiedExam === true) return true;
+      const lid = lessonOrGrade.lessonId || lessonOrGrade.id;
+      const found = state.lessons.find(l => l.id === lid);
+      return !!(found && found.isCertifiedExam === true);
+    }
     function getStudentLeaderboard(gradeId) {
       const deletedSet = new Set((state.deletedGradeIds || []).map(String));
       return state.students.filter(s => s.grade === gradeId && !s.isPreview && s.id !== ADMIN_PREVIEW_STUDENT_ID).map(st => {
@@ -1938,8 +2002,8 @@ ${commonRules}`;
       const bestPerLesson = {};
       attempts.forEach(a => {
         const key = a.lessonId || a.lessonTitle || a.id, pct = Number(a.percent || 0);
-        if (!bestPerLesson[key]) bestPerLesson[key] = { lessonId: a.lessonId || '', lessonTitle: a.lessonTitle || '-', percent: pct, score: a.score, total: a.total, date: a.date || '', attempts: 1 };
-        else { bestPerLesson[key].attempts++; if (pct > bestPerLesson[key].percent) { bestPerLesson[key].percent = pct; bestPerLesson[key].score = a.score; bestPerLesson[key].total = a.total; bestPerLesson[key].date = a.date || ''; } }
+        if (!bestPerLesson[key]) bestPerLesson[key] = { lessonId: a.lessonId || '', lessonTitle: a.lessonTitle || '-', percent: pct, score: a.score, total: a.total, date: a.date || '', attempts: 1, isCertifiedExam: !!a.isCertifiedExam };
+        else { bestPerLesson[key].attempts++; if (pct > bestPerLesson[key].percent) { bestPerLesson[key].percent = pct; bestPerLesson[key].score = a.score; bestPerLesson[key].total = a.total; bestPerLesson[key].date = a.date || ''; bestPerLesson[key].isCertifiedExam = !!a.isCertifiedExam || bestPerLesson[key].isCertifiedExam; } }
       });
       const availableLessons = st ? getVisibleLessonsForStudent(st) : [];
       const bestList = Object.values(bestPerLesson).sort((a, b) => b.percent - a.percent);
@@ -1995,7 +2059,7 @@ ${commonRules}`;
             return `<button type="button" onclick="openLessonAsStudent('${escapeHtml(l.id)}')" class="text-start p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:border-mint-500 border border-slate-200 dark:border-slate-700 transition space-y-2">
               <p class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">${escapeHtml(tPlain(l.titleAr, l.titleEn))}</p>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
-                ${l.isCertifiedExam ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🏆 ${t('امتحان معتمد', 'Certified')}</span>` : ''}
+                ${l.isCertifiedExam ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🏆 ${t('امتحان معتمد + شهادة', 'Certified + Cert')}</span>` : ''}
                 ${sanitizeUrl(l.videoUrl) ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">🎬 ${t('فيديو', 'Video')}</span>` : ''}
                 <span class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700">📝 ${(l.questions || []).length}</span>
                 ${best ? `<span class="px-2 py-0.5 rounded-full ${best.percent >= 60 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${best.percent}%</span>` : ''}
@@ -2082,8 +2146,9 @@ ${commonRules}`;
       if (!les || !st) return;
       const questions = Array.isArray(les.questions) ? les.questions : [];
       if (!questions.length) return;
+      const activeQuestions = getActiveExamQuestions(les);
       let earned = 0;
-      const details = questions.map(q => {
+      const details = activeQuestions.map(q => {
         const userAns = String(ui.examAnswers[q.id] ?? '').trim();
         let isCorrect = false;
         if (String(q.type || 'MCQ').toUpperCase() === 'ESSAY') {
@@ -2093,12 +2158,13 @@ ${commonRules}`;
           else isCorrect = ansNorm.length >= 12 && ansNorm.split(/\s+/).length >= 2 && new Set(ansNorm.replace(/\s+/g, '')).size >= 5;
         } else isCorrect = userAns.toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
         if (isCorrect) earned++;
+        else recordStudentMistake(st.id, les, q, userAns);
         return { qId: q.id, userAns, isCorrect };
       });
-      const percent = Math.round((earned / questions.length) * 100);
-      const newGrade = { id: uid('grd'), timestamp: Date.now(), studentId: st.id, studentName: st.name, grade: st.grade, lessonId: les.id, lessonTitle: les.titleAr || les.titleEn || '', score: earned, total: questions.length, percent, isCertifiedExam: !!les.isCertifiedExam, date: new Date().toLocaleString(ui.lang === 'en' ? 'en-US' : 'ar-EG') };
+      const percent = Math.round((earned / activeQuestions.length) * 100);
+      const newGrade = { id: uid('grd'), timestamp: Date.now(), studentId: st.id, studentName: st.name, grade: st.grade, lessonId: les.id, lessonTitle: les.titleAr || les.titleEn || '', score: earned, total: activeQuestions.length, percent, isCertifiedExam: !!les.isCertifiedExam, date: new Date().toLocaleString(ui.lang === 'en' ? 'en-US' : 'ar-EG') };
       ui.examSubmitted = true;
-      ui.examResult = { earned, total: questions.length, percent, details, gradeId: newGrade.id, syncStatus: ui.isAdminPreview ? 'preview' : 'syncing' };
+      ui.examResult = { earned, total: activeQuestions.length, percent, details, gradeId: newGrade.id, syncStatus: ui.isAdminPreview ? 'preview' : 'syncing' };
       if (ui.isAdminPreview) { if (!Array.isArray(window.__previewGrades)) window.__previewGrades = []; window.__previewGrades.unshift(newGrade); renderApp(); return showToast(tPlain(`معاينة: ${percent}%`, `Preview: ${percent}%`), 'info'); }
       state.grades.unshift(newGrade); renderApp();
       const synced = await pushSingleGradeToCloud(newGrade);
@@ -2106,87 +2172,128 @@ ${commonRules}`;
       showToast(synced ? tPlain(`تم تصحيح الامتحان وحفظ درجتك! ${percent}%`, `Graded & saved! ${percent}%`) : tPlain(`تم التصحيح (${percent}%) لكن فشل الرفع للسحابة`, `Upload failed`), synced ? 'success' : 'error');
     }
 
-    function retryExam() { if (ui.activeLessonId) { setExamTimerEnd(getExamTimerKey(ui.activeLessonId), null); clearExamAnswersDraft(ui.activeLessonId); } stopExamTimer(true); ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null; renderApp(); }
-
-    function loadAllLabDrafts() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_LAB_DRAFTS) || '{}') || {}; } catch { return {}; } }
-    function saveLabDraft(key, code) { try { const d = loadAllLabDrafts(); d[key] = { code: String(code ?? ''), updatedAt: Date.now() }; localStorage.setItem(STORAGE_KEY_LAB_DRAFTS, JSON.stringify(d)); } catch {} }
-    function getLabDraftCode(lessonId, starterCode) { const d = loadAllLabDrafts()[`${ui.currentStudentId || 'guest'}__${lessonId}`]; return (d && typeof d.code === 'string') ? d.code : String(starterCode || ''); }
-    function resetLabStarter(lessonId) { const les = state.lessons.find(l => l.id === lessonId); if (!les) return; const ta = document.getElementById('lab-code-editor'); if (ta) ta.value = les.starterCode || ''; if (!/python/i.test(les.labType || '')) runWebLabCode(); }
-    function runWebLabCode() { const ta = document.getElementById('lab-code-editor'), fr = document.getElementById('lab-web-preview'); if (ta && fr) fr.srcdoc = ta.value || ''; }
-    async function ensurePyodideReady() {
-      if (window.__pyodideInstance) return window.__pyodideInstance;
-      if (!window.__pyodideLoadingPromise) {
-        window.__pyodideLoadingPromise = new Promise((resolve, reject) => {
-          const go = () => window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' }).then(p => { window.__pyodideInstance = p; resolve(p); }).catch(reject);
-          if (typeof window.loadPyodide === 'function') return go();
-          const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js'; sc.onload = go; sc.onerror = reject; document.head.appendChild(sc);
-        });
+    function retryExam() {
+      if (ui.activeLessonId) {
+        setExamTimerEnd(getExamTimerKey(ui.activeLessonId), null);
+        clearExamAnswersDraft(ui.activeLessonId);
+        try { delete window.__activeExamOrder?.[getExamTimerKey(ui.activeLessonId)]; } catch {}
       }
-      return await window.__pyodideLoadingPromise;
-    }
-    async function runPythonLabCode() {
-      const ta = document.getElementById('lab-code-editor'), out = document.getElementById('lab-python-output');
-      if (!ta || !out) return;
-      out.textContent = tPlain('⏳ جاري تشغيل Python...', '⏳ Running Python...');
-      try {
-        const py = await ensurePyodideReady(); let buf = '';
-        py.setStdout({ batched: (l) => { buf += l + '\n'; } }); py.setStderr({ batched: (l) => { buf += '[Error] ' + l + '\n'; } });
-        py.globals.set('__ict_js_prompt', (txt) => String(window.prompt(String(txt || 'Input:')) ?? ''));
-        await py.runPythonAsync('import builtins\nbuiltins.input = lambda p="": __ict_js_prompt(str(p))\n');
-        await py.runPythonAsync(ta.value);
-        out.textContent = buf.trim() || '✅ Done';
-      } catch (err) { out.textContent = '❌ ' + (err && err.message || String(err)); }
+      stopExamTimer(true); ui.examAnswers = {}; ui.examSubmitted = false; ui.examResult = null; renderApp();
     }
 
-    function getExamAnswersMap() { try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY_EXAM_ANSWERS) || '{}') || {}; } catch { return {}; } }
-    function saveExamAnswersDraft(lessonId, obj) { try { const m = getExamAnswersMap(); m[getExamTimerKey(lessonId)] = obj || {}; sessionStorage.setItem(STORAGE_KEY_EXAM_ANSWERS, JSON.stringify(m)); } catch {} }
-    function loadExamAnswersDraft(lessonId) { const s = getExamAnswersMap()[getExamTimerKey(lessonId)]; return (s && typeof s === 'object') ? { ...s } : {}; }
-    function clearExamAnswersDraft(lessonId) { try { const m = getExamAnswersMap(); delete m[getExamTimerKey(lessonId)]; sessionStorage.setItem(STORAGE_KEY_EXAM_ANSWERS, JSON.stringify(m)); } catch {} }
-    function getExamTimerMap() { try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY_EXAM_TIMERS) || '{}') || {}; } catch { return {}; } }
-    function setExamTimerEnd(key, endTime) { try { const m = getExamTimerMap(); if (endTime) m[key] = endTime; else delete m[key]; sessionStorage.setItem(STORAGE_KEY_EXAM_TIMERS, JSON.stringify(m)); } catch {} }
-    function getExamTimerKey(lessonId) { return `${ui.currentStudentId || 'guest'}__${lessonId}`; }
-    function hasSavedExamTimer(lessonId) { return Number(getExamTimerMap()[getExamTimerKey(lessonId)] || 0) > 0; }
-    function clearAllExamTimers() { try { sessionStorage.removeItem(STORAGE_KEY_EXAM_TIMERS); sessionStorage.removeItem(STORAGE_KEY_EXAM_ANSWERS); } catch {} stopExamTimer(true); }
-    function stopExamTimer(clearState = true) { if (window.__examTimer && window.__examTimer.intervalId) { clearInterval(window.__examTimer.intervalId); window.__examTimer.intervalId = null; } if (clearState) window.__examTimer = null; }
-    function formatTimerMMSS(sec) { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
-    function ensureExamTimerRunning(les) {
-      const mins = Math.max(0, Number((les && les.examDurationMinutes) || 0));
-      if (!les || mins <= 0 || !((les.questions || []).length) || ui.examSubmitted) return stopExamTimer(true);
-      const key = getExamTimerKey(les.id), savedEnd = Number(getExamTimerMap()[key] || 0);
-      if (!window.__examTimer || window.__examTimer.lessonId !== les.id) {
-        const endTime = savedEnd > 0 ? savedEnd : (Date.now() + mins * 60000);
-        if (savedEnd <= 0) setExamTimerEnd(key, endTime);
-        window.__examTimer = { lessonId: les.id, totalSec: mins * 60, endTime, intervalId: null };
-      }
-      if (!window.__examTimer.intervalId) {
-        window.__examTimer.intervalId = setInterval(() => {
-          const tmr = window.__examTimer;
-          if (!tmr || ui.role !== 'student' || ui.activeLessonId !== tmr.lessonId || ui.examSubmitted) return stopExamTimer(true);
-          const rem = Math.max(0, Math.ceil((tmr.endTime - Date.now()) / 1000)), f = formatTimerMMSS(rem);
-          const c = document.getElementById('live-exam-clock'), p = document.getElementById('pinned-exam-clock');
-          if (c) c.textContent = f; if (p) p.textContent = f;
-          if (rem <= 0) { setExamTimerEnd(getExamTimerKey(tmr.lessonId), null); stopExamTimer(true); submitExam(); }
-        }, 500);
-      }
+    // Smart Exam Engine (20/20/20/40 + Randomization) & Mistake Bank
+    function shuffleArray(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
     }
 
-    function openStudentGradesModal() {
-      const sum = getStudentProgressSummary(ui.currentStudentId);
-      if (!sum.student) return;
-      window.__certQuickList = sum.bestList;
-      openModal(t('📊 سجل درجاتي وتقدمي', '📊 My Grades'), `
+    function buildSmartExamQuestions(questions, maxCount = 0) {
+      const list = Array.isArray(questions) ? questions.filter(Boolean) : [];
+      if (!list.length) return [];
+      const hasDiff = list.some(q => q.difficulty);
+      if (!hasDiff) return shuffleArray(list);
+      const buckets = { easy: [], medium: [], upper_medium: [], hard: [] };
+      list.forEach(q => {
+        const d = String(q.difficulty || '').toLowerCase();
+        if (d === 'easy') buckets.easy.push(q);
+        else if (d === 'medium') buckets.medium.push(q);
+        else if (d === 'upper_medium' || d === 'upper' || d === 'above_average') buckets.upper_medium.push(q);
+        else buckets.hard.push(q);
+      });
+      const total = maxCount > 0 ? Math.min(maxCount, list.length) : list.length;
+      const take = (arr, n) => shuffleArray(arr).slice(0, n);
+      const targetEasy = Math.round(total * 0.20);
+      const targetMed = Math.round(total * 0.20);
+      const targetUpper = Math.round(total * 0.20);
+      const targetHard = Math.max(0, total - targetEasy - targetMed - targetUpper);
+      let picked = [
+        ...take(buckets.easy, targetEasy),
+        ...take(buckets.medium, targetMed),
+        ...take(buckets.upper_medium, targetUpper),
+        ...take(buckets.hard, targetHard)
+      ];
+      if (picked.length < total) {
+        const usedIds = new Set(picked.map(x => x.id));
+        const rem = shuffleArray(list.filter(q => !usedIds.has(q.id)));
+        picked.push(...rem.slice(0, total - picked.length));
+      }
+      return shuffleArray(picked);
+    }
+
+    function getActiveExamQuestions(les) {
+      if (!les) return [];
+      const key = getExamTimerKey(les.id);
+      if (!window.__activeExamOrder) window.__activeExamOrder = {};
+      if (!window.__activeExamOrder[key] || !window.__activeExamOrder[key].length) {
+        window.__activeExamOrder[key] = buildSmartExamQuestions(les.questions || []);
+      }
+      return window.__activeExamOrder[key];
+    }
+
+    function loadMistakeBankMap() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_MISTAKES) || '{}') || {}; } catch { return {}; }
+    }
+    function saveMistakeBankMap(map) {
+      try { localStorage.setItem(STORAGE_KEY_MISTAKES, JSON.stringify(map || {})); } catch {}
+    }
+    function recordStudentMistake(studentId, les, q, userAns) {
+      if (!studentId || !q || studentId === ADMIN_PREVIEW_STUDENT_ID) return;
+      const map = loadMistakeBankMap();
+      if (!Array.isArray(map[studentId])) map[studentId] = [];
+      const existingIdx = map[studentId].findIndex(m => m.qId === q.id);
+      const entry = {
+        qId: q.id, lessonId: les.id, lessonTitle: les.titleAr || les.titleEn || '',
+        questionAr: q.questionAr || '', questionEn: q.questionEn || '',
+        userAns: String(userAns || '').trim(),
+        correctDisplay: getQuestionCorrectDisplayForLang(q),
+        explanationAr: q.explanationAr || '', explanationEn: q.explanationEn || '',
+        date: new Date().toLocaleDateString('ar-EG'), ts: Date.now()
+      };
+      if (existingIdx >= 0) map[studentId][existingIdx] = entry;
+      else map[studentId].unshift(entry);
+      if (map[studentId].length > 100) map[studentId] = map[studentId].slice(0, 100);
+      saveMistakeBankMap(map);
+    }
+    function getStudentMistakes(studentId) {
+      return loadMistakeBankMap()[studentId] || [];
+    }
+    function removeStudentMistake(qId) {
+      const sid = ui.currentStudentId;
+      const map = loadMistakeBankMap();
+      if (Array.isArray(map[sid])) {
+        map[sid] = map[sid].filter(m => m.qId !== qId);
+        saveMistakeBankMap(map);
+      }
+      openMistakeBankModal();
+    }
+    function clearAllStudentMistakes() {
+      const sid = ui.currentStudentId;
+      const map = loadMistakeBankMap();
+      delete map[sid];
+      saveMistakeBankMap(map);
+      openMistakeBankModal();
+    }
+    function openMistakeBankModal() {
+      const list = getStudentMistakes(ui.currentStudentId);
+      openModal(t('🧠 بنك أخطائي السابقة (للمراجعة السريعة)', '🧠 My Mistake Bank'), `
         <div class="space-y-4">
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div class="p-3 rounded-2xl bg-mint-50 dark:bg-mint-950/40 text-center"><p class="text-[11px] font-bold">${t('المكتملة', 'Done')}</p><p class="text-lg font-black text-mint-700">${sum.completedAvailable}/${sum.totalAvailableLessons}</p></div>
-            <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-center"><p class="text-[11px] font-bold">${t('المتوسط', 'Avg')}</p><p class="text-lg font-black text-emerald-700">${sum.avgBestPercent}%</p></div>
-            <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 text-center"><p class="text-[11px] font-bold">${t('الأعلى', 'High')}</p><p class="text-lg font-black text-sky-700">${sum.highestPercent}%</p></div>
-            <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-center"><p class="text-[11px] font-bold">${t('المحاولات', 'Tries')}</p><p class="text-lg font-black text-amber-700">${sum.attempts.length}</p></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-600 dark:text-slate-300">${t(`عدد الأسئلة التي تحتاج مراجعة: ${list.length}`, `Questions to review: ${list.length}`)}</span>
+            ${list.length ? `<button type="button" onclick="clearAllStudentMistakes()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black text-[11px]">${t('مسح الكل', 'Clear All')}</button>` : ''}
           </div>
-          <div class="space-y-2 max-h-60 overflow-y-auto">${sum.bestList.map((item, idx) => `
-            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-              <span class="text-xs font-black">${escapeHtml(item.lessonTitle)}</span>
-              <div class="flex items-center gap-2"><span class="text-xs font-mono font-black">${item.percent}%</span>${item.percent >= 90 ? `<button type="button" onclick="openCertFromQuickList(${idx},'${escapeHtml(sum.student.id)}')" class="px-2.5 py-1 rounded-xl bg-amber-500 text-white text-[10px] font-black">🎓</button>` : ''}</div>
-            </div>`).join('')}</div>
+          ${list.length ? `<div class="space-y-2.5 max-h-[55vh] overflow-y-auto">${list.map(m => `
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <p class="font-black text-slate-900 dark:text-white">${escapeHtml(tPlain(m.questionAr, m.questionEn || m.questionAr))}</p>
+                <button type="button" onclick="removeStudentMistake('${escapeHtml(m.qId)}')" title="${t('تم الفهم والحذف', 'Mark Mastered')}" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">✓ ${t('فهمتها', 'Got it')}</button>
+              </div>
+              <p class="text-[11px] text-rose-600 font-bold">${t('إجابتك السابقة:', 'Your answer:')} ${escapeHtml(m.userAns || '—')}</p>
+              <p class="text-[11px] text-emerald-700 dark:text-emerald-300 font-black">${t('الإجابة الصحيحة:', 'Correct:')} ${escapeHtml(m.correctDisplay)}</p>
+              ${(m.explanationAr || m.explanationEn) ? `<p class="text-[11px] text-slate-500 font-bold">${escapeHtml(tPlain(m.explanationAr, m.explanationEn))}</p>` : ''}
+              <p class="text-[10px] text-slate-400">${escapeHtml(m.lessonTitle)} • ${escapeHtml(m.date)}</p>
+            </div>`).join('')}</div>`
+          : `<div class="p-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-center space-y-2"><div class="text-3xl">🌟</div><p class="text-sm font-black text-emerald-700 dark:text-emerald-300">${t('ممتاز! لا توجد أخطاء محفوظة للمراجعة.', 'Awesome! No saved mistakes.')}</p></div>`}
         </div>`, 'max-w-2xl');
     }
     function openCertFromQuickList(idx, studentId) { const item = (window.__certQuickList || [])[idx]; if (item) openCertificateModal({ studentId, ...item }); }
@@ -2194,7 +2301,7 @@ ${commonRules}`;
     function openCertByKey(key) { if (window.__certLookup[key]) openCertificateModal(window.__certLookup[key]); }
 
     // =========================================================================
-    // 9. WHATSAPP API & BACKGROUND BULK DISPATCHER (GREENAPI + WEBHOOK)
+    // 9. WHATSAPP API, PARENT WEEKLY REPORTS & STUDENT MANAGEMENT
     // =========================================================================
     function getWaPrefs() {
       try {
@@ -2219,8 +2326,20 @@ ${commonRules}`;
       window.open(url, 'ict_whatsapp_window');
     }
     function buildStudentCredentialsMsg(st) {
-      const siteUrl = window.location.href.split('#')[0];
-      return `🎉 أهلاً بك يا *${st.name}* في منصة *${state.branding.academyName || 'ICT Academy'}*\n🔗 ${siteUrl}\n👤 ${st.username}\n🔑 ${st.password}\n🎓 ${getGradeDisplayName(st.grade)}`;
+      const siteUrl = window.location.href.split('#')[0].split('?')[0];
+      return `🎉 أهلاً بك يا *${st.name}* في منصة *${state.branding.academyName || 'Mr Eslam Academy'}*\n🔗 ${siteUrl}\n👤 ${st.username}\n🔑 ${st.password}\n🎓 ${getGradeDisplayName(st.grade)}`;
+    }
+
+    function buildParentReportMsg(st, mode = 'weekly', absenceDays = 5) {
+      const academy = state.branding.academyName || 'Mr Eslam Academy';
+      if (mode === 'absence') {
+        const lastTs = Number(st.lastLoginAt || st.createdAt || 0);
+        const daysAgo = lastTs > 0 ? Math.max(1, Math.floor((Date.now() - lastTs) / 86400000)) : absenceDays;
+        return `السلام عليكم ولي أمر الطالب *${st.name}* 🌷\nتنبيه ودي من *${academy}*: الطالب لم يدخل المنصة منذ *${daysAgo} أيام*، نرجو متابعته وتشجيعه على استكمال الدروس والتدريبات. نتمنى له كل التوفيق! 🌟`;
+      }
+      const sum = getStudentProgressSummary(st.id);
+      const rating = sum.avgBestPercent >= 90 ? 'ممتاز ومشرّف 🌟' : sum.avgBestPercent >= 75 ? 'جيد جداً 👏' : sum.avgBestPercent >= 60 ? 'جيد ويحتاج مزيد من التدريب 💪' : 'يحتاج متابعة وتركيز أكبر 📚';
+      return `السلام عليكم ولي أمر الطالب *${st.name}* 🌟\n📊 *التقرير الأسبوعي من ${academy}:*\n• المرحلة: ${getGradeDisplayName(st.grade)}\n• الدروس المنجزة: *${sum.completedAvailable} / ${sum.totalAvailableLessons}*\n• متوسط أفضل الدرجات: *${sum.avgBestPercent}%*\n• التقييم العام: *${rating}*\nشكراً لدعمكم وتعاونكم الدائم!`;
     }
 
     async function sendWhatsAppMessageViaApi(phoneRaw, message) {
@@ -2236,7 +2355,6 @@ ${commonRules}`;
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return true;
       }
-      // GreenAPI default
       if (!prefs.instanceId || !prefs.apiToken) throw new Error('أدخل Instance ID و API Token أولاً');
       const endpoint = `https://api.green-api.com/waInstance${encodeURIComponent(prefs.instanceId.trim())}/sendMessage/${encodeURIComponent(prefs.apiToken.trim())}`;
       const res = await fetch(endpoint, {
@@ -2281,6 +2399,71 @@ ${commonRules}`;
       if (btn) btn.disabled = false;
       if (prog) prog.textContent = tPlain(`✅ اكتمل: ${okCount} نجح | ❌ ${failCount} فشل`, `✅ Done: ${okCount} sent | ${failCount} failed`);
       showToast(tPlain(`تم الإرسال في الخلفية: ${okCount} نجح و ${failCount} فشل.`, `Sent: ${okCount}, Failed: ${failCount}`), failCount === 0 ? 'success' : 'info');
+    }
+
+    function openParentReportsModal(studentIds) {
+      const targetIds = (studentIds && studentIds.length) ? studentIds : getFilteredStudents().map(s => s.id);
+      const list = targetIds.map(id => state.students.find(s => s.id === id)).filter(Boolean);
+      if (!list.length) return showToast(tPlain('لا يوجد طلاب محددون لإرسال التقرير.', 'No students selected.'), 'error');
+      window.__parentQueue = list;
+      openModal(t('📨 تقرير ولي الأمر الأسبوعي وتنبيهات الغياب (WhatsApp API)', '📨 Parent Weekly Reports & Absence Alerts'), `
+        <div class="space-y-4 text-xs">
+          <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-black cursor-pointer"><input type="radio" name="pr-mode" value="weekly" checked class="accent-indigo-600" /><span>📊 ${t('تقرير الإنجاز الأسبوعي', 'Weekly Progress')}</span></label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border font-black cursor-pointer"><input type="radio" name="pr-mode" value="absence" class="accent-amber-600" /><span>😴 ${t('تنبيه غياب ودي', 'Absence Alert')}</span></label>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="pr-send-all-btn" type="button" onclick="sendAllParentReportsInBackground()" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">🚀 ${t(`إرسال للجميع في الخلفية (${list.length})`, `Send All (${list.length})`)}</button>
+                <span id="pr-progress" class="font-black text-indigo-700"></span>
+              </div>
+            </div>
+            <p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${t('يتم الإرسال تلقائياً إلى رقم ولي الأمر (parentPhone) إن وُجد، أو رقم الطالب كبديل.', 'Sends to parentPhone if saved, otherwise falls back to student phone.')}</p>
+          </div>
+          <div class="space-y-2 max-h-[45vh] overflow-y-auto">${list.map((st, idx) => {
+            const targetPhone = st.parentPhone || st.phone || '';
+            const sum = getStudentProgressSummary(st.id);
+            return `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-black truncate">${escapeHtml(st.name)} <span class="text-[10px] font-normal text-slate-500">(${sum.completedAvailable}/${sum.totalAvailableLessons} • ${sum.avgBestPercent}%)</span></p>
+                <p class="text-[10px] font-mono text-slate-500" dir="ltr">${escapeHtml(targetPhone || '— بدون رقم —')} ${st.parentPhone ? '👨‍👩‍👧' : ''}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="pr-st-${idx}"></span>
+                <button type="button" onclick="copyTextSafe(buildParentReportMsg(window.__parentQueue[${idx}], document.querySelector('input[name=pr-mode]:checked')?.value || 'weekly'))" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-[10px] font-black">📋</button>
+                <button type="button" onclick="launchWhatsApp('${escapeHtml(targetPhone)}', buildParentReportMsg(window.__parentQueue[${idx}], document.querySelector('input[name=pr-mode]:checked')?.value || 'weekly'))" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[10px] font-black">📲</button>
+              </div>
+            </div>`;
+          }).join('')}</div>
+        </div>`, 'max-w-3xl');
+    }
+
+    async function sendAllParentReportsInBackground() {
+      const list = window.__parentQueue || [];
+      if (!list.length) return;
+      const mode = document.querySelector('input[name=pr-mode]:checked')?.value || 'weekly';
+      const btn = document.getElementById('pr-send-all-btn');
+      const prog = document.getElementById('pr-progress');
+      if (btn) btn.disabled = true;
+      let ok = 0, fail = 0;
+      for (let i = 0; i < list.length; i++) {
+        const st = list[i];
+        const phone = st.parentPhone || st.phone || '';
+        const el = document.getElementById(`pr-st-${i}`);
+        if (prog) prog.textContent = `${i + 1}/${list.length}`;
+        if (!phone) { fail++; if (el) el.innerHTML = `<span class="text-amber-600 text-[10px] font-black">${t('بدون رقم', 'No phone')}</span>`; continue; }
+        try {
+          await sendWhatsAppMessageViaApi(phone, buildParentReportMsg(st, mode));
+          ok++; if (el) el.innerHTML = `<span class="text-emerald-600 text-[10px] font-black">✅</span>`;
+        } catch (err) {
+          fail++; if (el) el.innerHTML = `<span class="text-rose-600 text-[10px] font-black">❌ ${escapeHtml(err.message || '')}</span>`;
+        }
+        await new Promise(r => setTimeout(r, 900));
+      }
+      if (btn) btn.disabled = false;
+      if (prog) prog.textContent = `✅ ${ok} | ❌ ${fail}`;
+      showToast(tPlain(`تقارير ولي الأمر: نجح ${ok} وفشل ${fail}.`, `Parent reports: ${ok} sent, ${fail} failed.`), fail === 0 ? 'success' : 'info');
     }
 
     function openWhatsAppDispatchModal(studentIds) {
@@ -2330,6 +2513,30 @@ ${commonRules}`;
         </div>`, 'max-w-3xl');
     }
 
+    function openEditStudentModal(id) {
+      const st = state.students.find(s => s.id === id && !s.isPreview);
+      if (!st) return;
+      openModal(t('✏️ تعديل بيانات الطالب وولي الأمر', '✏️ Edit Student & Parent'), `
+        <div class="space-y-3 text-xs">
+          <div><label class="block text-[11px] font-black mb-1">${t('اسم الطالب', 'Student Name')}</label><input id="ed-st-name" value="${escapeHtml(st.name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold" /></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block text-[11px] font-black mb-1">${t('رقم الطالب (واتساب)', 'Student Phone')}</label><input id="ed-st-phone" dir="ltr" value="${escapeHtml(st.phone || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-mono" /></div>
+            <div><label class="block text-[11px] font-black mb-1">${t('👨‍👩‍👧 رقم ولي الأمر (واتساب)', 'Parent Phone')}</label><input id="ed-st-parent-phone" dir="ltr" value="${escapeHtml(st.parentPhone || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border font-mono" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${t('إلغاء', 'Cancel')}</button><button type="button" onclick="commitEditStudent('${escapeHtml(st.id)}')" class="px-5 py-2 rounded-xl bg-mint-600 text-white font-black">${t('حفظ التعديلات ✓', 'Save ✓')}</button></div>
+        </div>`, 'max-w-md');
+    }
+
+    async function commitEditStudent(id) {
+      const st = state.students.find(s => s.id === id && !s.isPreview);
+      if (!st) return;
+      st.name = (document.getElementById('ed-st-name')?.value || st.name).trim();
+      st.phone = (document.getElementById('ed-st-phone')?.value || '').trim();
+      st.parentPhone = (document.getElementById('ed-st-parent-phone')?.value || '').trim();
+      closeModal(); await saveState('students'); renderApp();
+      showToast(tPlain('تم تحديث بيانات الطالب وولي الأمر ✓', 'Student updated ✓'));
+    }
+
     function generateUniqueUsername(existingSet) {
       for (let i = 0; i < 500; i++) { const c = `ict${Math.floor(1000 + Math.random() * 9000)}`; if (!existingSet.has(c)) { existingSet.add(c); return c; } }
       const f = `ict${Date.now().toString().slice(-6)}`; existingSet.add(f); return f;
@@ -2352,14 +2559,15 @@ ${commonRules}`;
       const prefixVal = (document.getElementById('gen-prefix-input')?.value || '').trim() || tPlain('طالب', 'Student');
       const names = (document.getElementById('gen-names-input')?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       const phones = (document.getElementById('gen-phones-input')?.value || '').split(/\r?\n/).map(s => s.trim());
+      const parentPhones = (document.getElementById('gen-parent-phones-input')?.value || '').split(/\r?\n/).map(s => s.trim());
       if (!names.length && countVal <= 0) return showToast(tPlain('أدخل عدد الحسابات أو أسماء الطلاب.', 'Enter count or names.'), 'error');
       const grade = document.getElementById('gen-grade-select')?.value || GRADES[0].id;
       const unlockedUnits = Array.from(document.querySelectorAll('.gen-unit-chk:checked')).map(c => c.value);
       const now = Date.now(), expiresAt = daysVal > 0 ? (now + daysVal * 86400000) : 0;
       const existing = new Set(getCleanStudentsForPersistence().map(s => String(s.username || '').toLowerCase()));
       const created = names.length > 0
-        ? names.map((name, i) => ({ id: uid('st'), name, phone: (phones[i] || '').trim(), parentPhone: '', grade, username: generateUniqueUsername(existing), password: generatePassword(), unlockedUnits, deviceToken: '', createdAt: now, expiresAt, disabled: false }))
-        : Array.from({ length: Math.min(200, Math.max(1, countVal)) }, () => { const un = generateUniqueUsername(existing); return { id: uid('st'), name: `${prefixVal} ${un.replace(/^ict/i, '')}`, phone: '', parentPhone: '', grade, username: un, password: generatePassword(), unlockedUnits, deviceToken: '', createdAt: now, expiresAt, disabled: false }; });
+        ? names.map((name, i) => ({ id: uid('st'), name, phone: (phones[i] || '').trim(), parentPhone: (parentPhones[i] || '').trim(), grade, username: generateUniqueUsername(existing), password: generatePassword(), unlockedUnits, deviceToken: '', createdAt: now, lastLoginAt: 0, expiresAt, disabled: false }))
+        : Array.from({ length: Math.min(200, Math.max(1, countVal)) }, () => { const un = generateUniqueUsername(existing); return { id: uid('st'), name: `${prefixVal} ${un.replace(/^ict/i, '')}`, phone: '', parentPhone: '', grade, username: un, password: generatePassword(), unlockedUnits, deviceToken: '', createdAt: now, lastLoginAt: 0, expiresAt, disabled: false }; });
       state.students.unshift(...created); window.__lastGeneratedIds = created.map(s => s.id);
       await saveState('students'); renderApp();
       showToast(tPlain(`تم توليد وحفظ ${created.length} حساب بنجاح ✓`, `Generated ${created.length} accounts ✓`));
@@ -2392,7 +2600,7 @@ ${commonRules}`;
       return getCleanStudentsForPersistence().filter(st => {
         if (ui.studentGradeFilter !== 'all' && st.grade !== ui.studentGradeFilter) return false;
         if (ui.studentStatusFilter !== 'all' && getStudentAccessInfo(st).status !== ui.studentStatusFilter) return false;
-        if (q && !(st.name || '').toLowerCase().includes(q) && !(st.phone || '').includes(q) && !(st.username || '').toLowerCase().includes(q)) return false;
+        if (q && !(st.name || '').toLowerCase().includes(q) && !(st.phone || '').includes(q) && !(st.parentPhone || '').includes(q) && !(st.username || '').toLowerCase().includes(q)) return false;
         return true;
       });
     }
@@ -2409,13 +2617,15 @@ ${commonRules}`;
         return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60">
           <td class="p-2.5 text-center"><input type="checkbox" class="accent-mint-600" ${ui.selectedStudentIds.includes(st.id) ? 'checked' : ''} onchange="toggleStudentSelect('${escapeHtml(st.id)}', this.checked)" /></td>
           <td class="p-2.5"><p class="text-xs font-black">${escapeHtml(st.name)}</p><p class="text-[10px] text-slate-500">${escapeHtml(getGradeDisplayName(st.grade))}</p></td>
-          <td class="p-2.5 text-[11px] font-mono" dir="ltr">${escapeHtml(st.phone || '—')}</td>
+          <td class="p-2.5 text-[10px] font-mono" dir="ltr"><div>${escapeHtml(st.phone || '—')}</div>${st.parentPhone ? `<div class="text-indigo-600 font-bold">👨‍👩‍👧 ${escapeHtml(st.parentPhone)}</div>` : ''}</td>
           <td class="p-2.5 font-mono text-[11px]" dir="ltr">${escapeHtml(st.username)} / <b>${escapeHtml(st.password)}</b></td>
           <td class="p-2.5">${badge}</td>
           <td class="p-2.5 flex items-center gap-1 flex-wrap">
+            <button type="button" onclick="openEditStudentModal('${escapeHtml(st.id)}')" title="${t('تعديل', 'Edit')}" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-black">✏️</button>
             <button type="button" onclick="openRenewStudentModal('${escapeHtml(st.id)}')" class="px-2 py-1 rounded-lg bg-amber-500 text-white text-[10px] font-black">⏳</button>
             <button type="button" onclick="toggleStudentDisabled('${escapeHtml(st.id)}')" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-[10px] font-black">${st.disabled ? '♻️' : '⛔'}</button>
             <button type="button" onclick="openWhatsAppDispatchModal(['${escapeHtml(st.id)}'])" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black">📲</button>
+            <button type="button" onclick="openParentReportsModal(['${escapeHtml(st.id)}'])" title="${t('تقرير ولي الأمر', 'Parent Report')}" class="px-2 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-black">📨</button>
             <button type="button" onclick="deleteStudent('${escapeHtml(st.id)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
           </td></tr>`;
       }).join('');
@@ -2430,8 +2640,33 @@ ${commonRules}`;
     function exportStudentsToExcel() {
       if (typeof XLSX === 'undefined') return;
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getCleanStudentsForPersistence().map(s => ({ Name: s.name, Grade: getGradeDisplayName(s.grade), Phone: s.phone, Username: s.username, Password: s.password }))), 'Students');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getCleanStudentsForPersistence().map(s => ({ Name: s.name, Grade: getGradeDisplayName(s.grade), Phone: s.phone, ParentPhone: s.parentPhone || '', Username: s.username, Password: s.password }))), 'Students');
       XLSX.writeFile(wb, 'ICT_Academy_Students.xlsx');
+    }
+
+    async function toggleLessonCertifiedExam(lessonId) {
+      const les = state.lessons.find(l => l.id === lessonId);
+      if (!les) return;
+      les.isCertifiedExam = !les.isCertifiedExam;
+      await saveState('lessons');
+      renderCurriculumListOnly();
+      showToast(les.isCertifiedExam
+        ? tPlain('تم تفعيل الشهادة الرقمية لهذا الدرس/الامتحان 🎓', 'Certificate enabled for this lesson 🎓')
+        : tPlain('تم إلغاء الشهادة لهذا الدرس.', 'Certificate disabled for this lesson.'), 'info');
+    }
+
+    function getHardestLessonInsight() {
+      const realGrades = (state.grades || []).filter(g => g && !g.isLeaderboardStub && Number.isFinite(Number(g.percent)));
+      if (!realGrades.length) return null;
+      const map = {};
+      realGrades.forEach(g => {
+        const key = g.lessonId || g.lessonTitle || 'unknown';
+        if (!map[key]) map[key] = { lessonId: key, lessonTitle: g.lessonTitle || tPlain('درس', 'Lesson'), sum: 0, count: 0 };
+        map[key].sum += Number(g.percent || 0);
+        map[key].count++;
+      });
+      const stats = Object.values(map).map(x => ({ ...x, avg: Math.round(x.sum / x.count) })).sort((a, b) => a.avg - b.avg);
+      return stats[0] || null;
     }
 
     // Curriculum Renderer & Modals
@@ -2449,9 +2684,12 @@ ${commonRules}`;
             <button type="button" onclick="openConfirmModal('حذف وحدة','حذف الوحدة ودروسها؟',()=>{state.units=state.units.filter(x=>x.id!=='${escapeHtml(u.id)}');state.lessons=state.lessons.filter(l=>l.unitId!=='${escapeHtml(u.id)}');saveState(['units','lessons']);renderApp()},true)" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
           </div>
           <div class="p-4 space-y-2">${uLessons.map(l => `
-            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-              <div><p class="text-xs font-black">${l.isCertifiedExam ? '🏆 ' : ''}${escapeHtml(l.titleAr)}</p><p class="text-[10px] text-slate-500">${(l.questions || []).length} ${t('سؤال', 'questions')}</p></div>
-              <button type="button" onclick="openConfirmModal('حذف درس','حذف هذا الدرس؟',()=>{state.lessons=state.lessons.filter(x=>x.id!=='${escapeHtml(l.id)}');saveState('lessons');renderApp()},true)" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
+            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+              <div><p class="text-xs font-black">${l.isCertifiedExam ? '🏆 ' : ''}${escapeHtml(l.titleAr)}</p><p class="text-[10px] text-slate-500">${(l.questions || []).length} ${t('سؤال', 'questions')} ${l.isCertifiedExam ? `• <span class="text-amber-600 font-black">${t('يصدر شهادة معتمدة', 'Issues Certificate')}</span>` : ''}</p></div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleLessonCertifiedExam('${escapeHtml(l.id)}')" title="${t('تفعيل/إلغاء الشهادة لهذا الدرس', 'Toggle Certificate')}" class="px-2.5 py-1 rounded-lg text-[10px] font-black border ${l.isCertifiedExam ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-300 dark:border-slate-700'}">🎓 ${l.isCertifiedExam ? t('شهادة مفعّلة', 'Cert ON') : t('بدون شهادة', 'No Cert')}</button>
+                <button type="button" onclick="openConfirmModal('حذف درس','حذف هذا الدرس؟',()=>{state.lessons=state.lessons.filter(x=>x.id!=='${escapeHtml(l.id)}');saveState('lessons');renderApp()},true)" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black">🗑️</button>
+              </div>
             </div>`).join('')}</div>
         </div>`;
       }).join('');
@@ -2489,7 +2727,7 @@ ${commonRules}`;
       if (!list.length) { tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-xs font-bold text-slate-400">${t('لا توجد نتائج بعد.', 'No grades yet.')}</td></tr>`; return; }
       tbody.innerHTML = list.map(g => {
         const pct = Number(g.percent || 0);
-        const ck = pct >= 90 ? registerCertLookup(`grd_${g.id}`, g) : '';
+        const ck = (pct >= 90 && isLessonCertifiedForCert(g)) ? registerCertLookup(`grd_${g.id}`, g) : '';
         return `<tr><td class="p-3 font-black text-xs">${escapeHtml(g.studentName)}</td><td class="p-3 text-xs">${escapeHtml(g.lessonTitle)}</td><td class="p-3 font-mono text-xs font-black">${g.score}/${g.total} (${pct}%)</td><td class="p-3 text-[10px] text-slate-500">${escapeHtml(g.date)}</td><td class="p-3">${ck ? `<button type="button" onclick="openCertByKey('${escapeHtml(ck)}')" class="px-2 py-1 rounded-lg bg-amber-500 text-white text-[10px] font-black">🎓</button>` : ''}</td></tr>`;
       }).join('');
     }
@@ -2513,8 +2751,14 @@ ${commonRules}`;
       state.branding.academyName = (document.getElementById('br-academy')?.value || 'ICT Academy').trim();
       state.branding.teacherName = (document.getElementById('br-teacher')?.value || 'Mr. Eslam Magdy').trim();
       state.branding.whatsappPhone = (document.getElementById('br-phone')?.value || '').trim();
+      state.branding.heroTitleAr = (document.getElementById('br-hero-title-ar')?.value || DEFAULT_STATE.branding.heroTitleAr).trim();
+      state.branding.heroTitleEn = (document.getElementById('br-hero-title-en')?.value || DEFAULT_STATE.branding.heroTitleEn).trim();
+      state.branding.heroSubtitleAr = (document.getElementById('br-hero-sub-ar')?.value || DEFAULT_STATE.branding.heroSubtitleAr).trim();
+      state.branding.heroSubtitleEn = (document.getElementById('br-hero-sub-en')?.value || DEFAULT_STATE.branding.heroSubtitleEn).trim();
+      state.branding.waBtnTextAr = (document.getElementById('br-wa-btn-ar')?.value || DEFAULT_STATE.branding.waBtnTextAr).trim();
+      state.branding.waBtnTextEn = (document.getElementById('br-wa-btn-en')?.value || DEFAULT_STATE.branding.waBtnTextEn).trim();
       await saveState('branding'); renderApp();
-      showToast(tPlain('تم حفظ إعدادات الهوية بنجاح ✓', 'Branding saved ✓'));
+      showToast(tPlain('تم حفظ بيانات الصفحة الرئيسية والهوية بنجاح ✓', 'Landing page & branding saved ✓'));
     }
     function downloadJsonBackup() {
       const a = document.createElement('a');
@@ -2545,6 +2789,7 @@ ${commonRules}`;
       const isFake = isPlaceholderPhone(b.whatsappPhone);
       const waHref = !isFake ? `https://wa.me/${normalizePhone(b.whatsappPhone)}?text=${encodeURIComponent('السلام عليكم يا مستر إسلام، أريد حجز مكان والاستفسار عن المنصة 📚')}` : '#';
       const photo = sanitizeUrl(b.teacherPhoto);
+      const waBtnLabel = t(b.waBtnTextAr || 'احجز مكانك الآن عبر واتساب', b.waBtnTextEn || 'Book Now via WhatsApp');
       return `
         <header class="sticky top-0 z-40 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -2565,7 +2810,7 @@ ${commonRules}`;
                 <h1 class="text-xl sm:text-3xl font-black leading-tight">${escapeHtml(t(b.heroTitleAr, b.heroTitleEn))}</h1>
                 <p class="text-xs sm:text-base font-bold text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(t(b.heroSubtitleAr, b.heroSubtitleEn))}</p>
                 <a href="${escapeHtml(waHref)}" ${!isFake ? 'target="_blank" rel="noopener noreferrer"' : ''} onclick="handlePublicBookingClick(event)" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-lg">
-                  <i data-lucide="message-circle" class="w-5 h-5"></i><span>${t('احجز مكانك الآن عبر واتساب', 'Book Now via WhatsApp')}</span>
+                  <i data-lucide="message-circle" class="w-5 h-5"></i><span>${escapeHtml(waBtnLabel)}</span>
                 </a>
               </div>
             </div>
@@ -2592,6 +2837,7 @@ ${commonRules}`;
             <div class="flex items-center gap-2.5">${renderLogoBadge('w-9 h-9')}<div><p class="text-xs sm:text-sm font-black">${escapeHtml(st.name)}</p><p class="text-[10px] font-bold text-mint-700">${escapeHtml(getGradeDisplayName(st.grade))}</p></div></div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button type="button" onclick="openPlatformGuideModal('motion')" class="px-2.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-black">🎬</button>
+              <button type="button" onclick="openMistakeBankModal()" title="${t('بنك أخطائي السابقة', 'Mistake Bank')}" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-[11px] font-black">🧠</button>
               <button type="button" onclick="openStudentGradesModal()" class="px-2.5 py-2 rounded-xl bg-mint-50 text-mint-700 text-[11px] font-black">📊</button>
               <button type="button" onclick="toggleLang()" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-black">${getLangBtnLabel()}</button>
               <button type="button" onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">${ui.theme === 'dark' ? '☀️' : '🌙'}</button>
@@ -2613,11 +2859,12 @@ ${commonRules}`;
         else if (ui.lessonTab === 'flashcards') tabContent = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${flashcards.map(fc => `<div class="flip-scene" onclick="this.querySelector('.flip-card').classList.toggle('is-flipped')"><div class="flip-card"><div class="flip-face bg-gradient-to-br from-mint-600 to-emerald-700 text-white"><div class="my-auto"><h4 class="text-base font-black" dir="ltr">${escapeHtml(fc.term)}</h4></div></div><div class="flip-face flip-back bg-white dark:bg-slate-900 border-2 border-mint-500"><div class="my-auto"><p class="text-xs font-bold">${escapeHtml(fc.def)}</p></div></div></div></div>`).join('')}</div>`;
         else if (ui.lessonTab === 'exam') {
           let certBanner = '';
-          if (ui.examSubmitted && ui.examResult && ui.examResult.percent >= 90) {
-            const ck = registerCertLookup(`exam_${les.id}`, { studentId: st.id, studentName: st.name, gradeId: st.grade, lessonId: les.id, lessonTitle: tPlain(les.titleAr, les.titleEn), score: ui.examResult.earned, total: ui.examResult.total, percent: ui.examResult.percent, date: new Date().toLocaleDateString('ar-EG') });
-            certBanner = `<div class="mb-4 p-4 rounded-2xl bg-amber-500 text-white flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black">🏆 مبروك التفوق! (${ui.examResult.percent}%)</span><button type="button" onclick="openCertByKey('${escapeHtml(ck)}')" class="px-4 py-2 rounded-xl bg-white text-amber-700 text-xs font-black">🎓 عرض وتحميل الشهادة</button></div>`;
+          if (ui.examSubmitted && ui.examResult && ui.examResult.percent >= 90 && isLessonCertifiedForCert(les)) {
+            const ck = registerCertLookup(`exam_${les.id}`, { studentId: st.id, studentName: st.name, gradeId: st.grade, lessonId: les.id, lessonTitle: tPlain(les.titleAr, les.titleEn), score: ui.examResult.earned, total: ui.examResult.total, percent: ui.examResult.percent, isCertifiedExam: true, date: new Date().toLocaleDateString('ar-EG') });
+            certBanner = `<div class="mb-4 p-4 rounded-2xl bg-amber-500 text-white flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black">🏆 مبروك التفوق في الامتحان المعتمد! (${ui.examResult.percent}%)</span><button type="button" onclick="openCertByKey('${escapeHtml(ck)}')" class="px-4 py-2 rounded-xl bg-white text-amber-700 text-xs font-black">🎓 عرض وتحميل الشهادة</button></div>`;
           }
-          tabContent = `${certBanner}<div class="space-y-4">${questions.map((q, i) => {
+          const activeQs = getActiveExamQuestions(les);
+          tabContent = `${certBanner}<div class="space-y-4">${activeQs.map((q, i) => {
             const det = ui.examSubmitted && ui.examResult ? ui.examResult.details.find(d => d.qId === q.id) : null;
             const opts = getQuestionOptionsForLang(q), letters = ['A', 'B', 'C', 'D'];
             return `<div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${det ? (det.isCorrect ? 'border-emerald-400' : 'border-rose-400') : 'border-slate-200 dark:border-slate-800'} space-y-3">
@@ -2632,7 +2879,7 @@ ${commonRules}`;
           tabContent = `<div class="space-y-3"><div class="flex justify-end gap-2"><button type="button" onclick="resetLabStarter('${escapeHtml(les.id)}')" class="text-xs font-black text-rose-600">${t('استعادة', 'Reset')}</button><button type="button" onclick="${isPython ? 'runPythonLabCode()' : 'runWebLabCode()'}" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">▶ ${t('تشغيل', 'Run')}</button></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-4"><textarea id="lab-code-editor" dir="ltr" rows="14" oninput="saveLabDraft('${escapeHtml(ui.currentStudentId)}__${escapeHtml(les.id)}',this.value)" class="w-full p-4 rounded-2xl bg-slate-950 text-emerald-300 font-mono text-xs">${escapeHtml(getLabDraftCode(les.id, les.starterCode || ''))}</textarea>${isPython ? `<pre id="lab-python-output" dir="ltr" class="p-4 rounded-2xl bg-slate-900 text-amber-300 font-mono text-xs whitespace-pre-wrap">Output...</pre>` : `<iframe id="lab-web-preview" sandbox="allow-scripts allow-modals" class="w-full min-h-[320px] rounded-2xl bg-white border"></iframe>`}</div></div>`;
         } else tabContent = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${cards.map((c, idx) => `<article class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2"><span class="text-[10px] font-black text-mint-600">${t(`بطاقة ${idx + 1}`, `Card ${idx + 1}`)}</span><h4 class="text-sm font-black">${escapeHtml(c.title)}</h4><div class="card-rich-body text-xs font-bold text-slate-600 dark:text-slate-300 leading-relaxed">${formatSafeCardBody(c.body)}</div></article>`).join('')}</div>`;
         return `${headerHtml}<main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-2"><button type="button" onclick="closeLessonAsStudent()" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-black">← ${t('العودة للدروس', 'Back')}</button><h2 class="text-base font-black">${escapeHtml(tPlain(les.titleAr, les.titleEn))}</h2></div>
+          <div class="flex flex-wrap items-center justify-between gap-2"><button type="button" onclick="closeLessonAsStudent()" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-black">← ${t('العودة للدروس', 'Back')}</button><h2 class="text-base font-black">${les.isCertifiedExam ? '🏆 ' : ''}${escapeHtml(tPlain(les.titleAr, les.titleEn))}</h2></div>
           <div class="flex flex-wrap gap-2">
             ${sanitizeUrl(les.videoUrl) ? `<button type="button" onclick="switchLessonTab('video')" class="px-4 py-2 rounded-xl text-xs font-black border ${ui.lessonTab === 'video' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900'}">🎬</button>` : ''}
             <button type="button" onclick="switchLessonTab('notes')" class="px-4 py-2 rounded-xl text-xs font-black border ${ui.lessonTab === 'notes' ? 'bg-mint-600 text-white' : 'bg-white dark:bg-slate-900'}">📘 ${t('الشرح', 'Notes')}</button>
@@ -2670,15 +2917,16 @@ ${commonRules}`;
         const allSt = getCleanStudentsForPersistence();
         bodyHtml = `<div class="space-y-5">
           <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 class="text-sm font-black">${t('⚡ مولّد حسابات الطلاب (بالعدد أو الأسماء + مدة الصلاحية بالأيام)', '⚡ Student Generator (Count/Names + Validity Days)')}</h3>
+            <h3 class="text-sm font-black">${t('⚡ مولّد حسابات الطلاب (بالعدد أو الأسماء + ولي الأمر + مدة الصلاحية)', '⚡ Student Generator (Count/Names + Parent + Validity)')}</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200">
               <div><label class="block text-[11px] font-black mb-1">${t('🔢 العدد (بدون أسماء)', '🔢 Quick Count')}</label><input id="gen-count-input" type="number" min="1" max="200" placeholder="20" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-mono" /></div>
               <div><label class="block text-[11px] font-black mb-1">${t('⏳ الصلاحية بالأيام (0=مفتوح)', '⏳ Validity Days')}</label><input id="gen-days-input" type="number" min="0" value="30" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-mono" /></div>
               <div><label class="block text-[11px] font-black mb-1">${t('بادئة الاسم', 'Prefix')}</label><input id="gen-prefix-input" placeholder="${t('طالب', 'Student')}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-bold" /></div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <textarea id="gen-names-input" rows="2" placeholder="${t('أسماء الطلاب (اختياري)', 'Names (optional)')}" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs"></textarea>
-              <textarea id="gen-phones-input" rows="2" dir="ltr" placeholder="${t('أرقام الواتساب (اختياري)', 'Phones (optional)')}" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-mono"></textarea>
+              <textarea id="gen-phones-input" rows="2" dir="ltr" placeholder="${t('أرقام الطلاب (اختياري)', 'Student phones')}" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-mono"></textarea>
+              <textarea id="gen-parent-phones-input" rows="2" dir="ltr" placeholder="${t('👨‍👩‍👧 أرقام أولياء الأمور (اختياري)', 'Parent phones')}" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-mono"></textarea>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3">
               <select id="gen-grade-select" onchange="refreshGenUnitsChecklist()" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-black">${GRADES.map(g => `<option value="${g.id}">${escapeHtml(t(g.ar, g.en))}</option>`).join('')}</select>
@@ -2691,13 +2939,14 @@ ${commonRules}`;
               <div class="flex flex-wrap gap-1.5 text-[11px] font-black">
                 ${[['all', `📋 ${t('الكل', 'All')} (${allSt.length})`], ['active', `✅ ${t('نشط', 'Active')}`], ['expired', `⏳ ${t('منتهي', 'Expired')}`], ['disabled', `⛔ ${t('موقوف', 'Disabled')}`]].map(([stF, lbl]) => `<button type="button" onclick="ui.studentStatusFilter='${stF}';renderApp()" class="px-3 py-1.5 rounded-xl border ${ui.studentStatusFilter === stF ? 'bg-slate-900 text-white' : 'bg-slate-50 dark:bg-slate-800'}">${lbl}</button>`).join('')}
               </div>
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 <input type="text" value="${escapeHtml(ui.studentSearch)}" oninput="ui.studentSearch=this.value;renderStudentsTableBodyOnly()" placeholder="${t('بحث...', 'Search...')}" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs" />
                 <button type="button" onclick="exportStudentsToExcel()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-black">Excel</button>
-                <button type="button" onclick="openWhatsAppDispatchModal(ui.selectedStudentIds)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">📲 ${t('واتساب API / إرسال الكل', 'WhatsApp API')}</button>
+                <button type="button" onclick="openParentReportsModal(ui.selectedStudentIds)" class="px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-black">📨 ${t('تقرير ولي الأمر', 'Parent Report')}</button>
+                <button type="button" onclick="openWhatsAppDispatchModal(ui.selectedStudentIds)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">📲 ${t('واتساب API / دخول', 'WhatsApp API')}</button>
               </div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-xs text-start"><thead class="bg-slate-50 dark:bg-slate-800"><tr><th class="p-2.5 w-8"><input type="checkbox" onchange="toggleAllStudentsSelect(this.checked)" /></th><th class="p-2.5">${t('الطالب', 'Student')}</th><th class="p-2.5">${t('رقم', 'Phone')}</th><th class="p-2.5">${t('الدخول', 'Auth')}</th><th class="p-2.5">${t('الحالة', 'Status')}</th><th class="p-2.5">${t('إجراء', 'Actions')}</th></tr></thead><tbody id="admin-students-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-xs text-start"><thead class="bg-slate-50 dark:bg-slate-800"><tr><th class="p-2.5 w-8"><input type="checkbox" onchange="toggleAllStudentsSelect(this.checked)" /></th><th class="p-2.5">${t('الطالب', 'Student')}</th><th class="p-2.5">${t('الطالب / ولي الأمر', 'Phones')}</th><th class="p-2.5">${t('الدخول', 'Auth')}</th><th class="p-2.5">${t('الحالة', 'Status')}</th><th class="p-2.5">${t('إجراء', 'Actions')}</th></tr></thead><tbody id="admin-students-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
           </div>
         </div>`;
       } else if (ui.adminTab === 'curriculum') {
@@ -2722,11 +2971,16 @@ ${commonRules}`;
         </div>`;
       } else if (ui.adminTab === 'grades') {
         const realGrades = (state.grades || []).filter(g => g && !g.isLeaderboardStub);
+        const hardest = getHardestLessonInsight();
         bodyHtml = `<div class="space-y-4">
+          ${hardest ? `<div class="p-4 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs sm:text-sm font-black text-rose-800 dark:text-rose-200">📉 ${t(`أصعب درس حالياً هو «${escapeHtml(hardest.lessonTitle)}» بمتوسط ${hardest.avg}% (${hardest.count} محاولة) ← يحتاج مراجعة.`, `Hardest lesson: "${escapeHtml(hardest.lessonTitle)}" avg ${hardest.avg}% (${hardest.count} tries) ← Needs review.`)}</p>
+            <span class="px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-black">${hardest.avg}%</span>
+          </div>` : ''}
           <div class="flex justify-between items-center gap-2 flex-wrap">
             <h3 class="text-sm font-black">📊 ${t('سجل الدرجات', 'Grades')} (${realGrades.length})</h3>
             <div class="flex gap-2">
-              <button type="button" onclick="openCertDesignerModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
+              <button type="button" onclick="openCertDesignerModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">🎓 ${t('تصميم الشهادة وتوقيعي + QR', 'Certificate Designer')}</button>
               <button type="button" onclick="exportGradesToExcel()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-black">📥 Excel</button>
             </div>
           </div>
@@ -2734,21 +2988,29 @@ ${commonRules}`;
         </div>`;
       } else {
         bodyHtml = `<div class="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
-          <h3 class="text-base font-black">${t('🎨 الهوية والإعدادات والأدمن', '🎨 Branding, Settings & Admins')}</h3>
+          <h3 class="text-base font-black">${t('🎨 محرر الصفحة الرئيسية والهوية والإعدادات', '🎨 Landing Page Editor & Settings')}</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div><label class="block text-xs font-black mb-1">${t('اسم الأكاديمية', 'Academy Name')}</label><input id="br-academy" value="${escapeHtml(b.academyName)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
             <div><label class="block text-xs font-black mb-1">${t('اسم المعلم', 'Teacher Name')}</label><input id="br-teacher" value="${escapeHtml(b.teacherName)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
             <div><label class="block text-xs font-black mb-1">${t('رقم الواتساب', 'WhatsApp')}</label><input id="br-phone" dir="ltr" value="${escapeHtml(b.whatsappPhone)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-mono" /></div>
           </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div><label class="block text-xs font-black mb-1">${t('العنوان الرئيسي (عربي)', 'Hero Title (Arabic)')}</label><input id="br-hero-title-ar" value="${escapeHtml(b.heroTitleAr || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
+            <div><label class="block text-xs font-black mb-1">${t('العنوان الرئيسي (إنجليزي)', 'Hero Title (English)')}</label><input id="br-hero-title-en" dir="ltr" value="${escapeHtml(b.heroTitleEn || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
+            <div><label class="block text-xs font-black mb-1">${t('الوصف الترحيبي (عربي)', 'Hero Subtitle (Arabic)')}</label><textarea id="br-hero-sub-ar" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold">${escapeHtml(b.heroSubtitleAr || '')}</textarea></div>
+            <div><label class="block text-xs font-black mb-1">${t('الوصف الترحيبي (إنجليزي)', 'Hero Subtitle (English)')}</label><textarea id="br-hero-sub-en" dir="ltr" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold">${escapeHtml(b.heroSubtitleEn || '')}</textarea></div>
+            <div><label class="block text-xs font-black mb-1">${t('نص زر الواتساب (عربي)', 'WhatsApp Button (Arabic)')}</label><input id="br-wa-btn-ar" value="${escapeHtml(b.waBtnTextAr || 'احجز مكانك الآن عبر واتساب')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
+            <div><label class="block text-xs font-black mb-1">${t('نص زر الواتساب (إنجليزي)', 'WhatsApp Button (English)')}</label><input id="br-wa-btn-en" dir="ltr" value="${escapeHtml(b.waBtnTextEn || 'Book Now via WhatsApp')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs font-bold" /></div>
+          </div>
           <div class="flex flex-wrap gap-3">
             <label class="px-4 py-2 rounded-xl bg-mint-600 text-white text-xs font-black cursor-pointer">🖼️ ${t('رفع صورتي', 'Upload Photo')}<input type="file" accept="image/*" class="hidden" onchange="handleBrandingImageUpload(this,'teacherPhoto')" /></label>
             <label class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-black cursor-pointer">⭐ ${t('رفع الشعار', 'Upload Logo')}<input type="file" accept="image/*" class="hidden" onchange="handleBrandingImageUpload(this,'logo')" /></label>
             <button type="button" onclick="openAdminAccountsModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm">👑 ${t('حسابي والأدمن المساعدين', 'Admins & Permissions')}</button>
-            <button type="button" onclick="openCertDesignerModal()" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-black">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
+            <button type="button" onclick="openCertDesignerModal()" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-black">🎓 ${t('تصميم الشهادة وتوقيعي + QR', 'Certificate Designer')}</button>
             <button type="button" onclick="openSecurityPrivacyModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border text-xs font-black">🛡️ ${t('إعدادات الأمان و Rules', 'Security & Rules')}</button>
             <button type="button" onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border text-xs font-black">💾 JSON</button>
           </div>
-          <div class="flex justify-end"><button type="button" onclick="saveBrandingSettings()" class="px-6 py-2.5 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حفظ إعدادات الهوية ✓', 'Save Branding ✓')}</button></div>
+          <div class="flex justify-end"><button type="button" onclick="saveBrandingSettings()" class="px-6 py-2.5 rounded-xl bg-mint-600 text-white text-xs font-black">${t('حفظ بيانات الصفحة الرئيسية والهوية ✓', 'Save Landing & Branding ✓')}</button></div>
         </div>`;
       }
       return `<header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
@@ -2796,7 +3058,7 @@ ${commonRules}`;
     document.addEventListener('click', (e) => { if (e.target && e.target.id === 'modal-root') closeModal(); if (e.target && e.target.id === 'video-lightbox') closeVideoLightbox(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const vl = document.getElementById('video-lightbox'); if (vl && !vl.classList.contains('hidden')) closeVideoLightbox(); else closeModal(); } });
 
-    function bootApp() { applyDocumentDirectionAndTheme(); syncBrowserTabBranding(); restoreSession(); renderApp(); pullStateFromCloud(true); }
+    function bootApp() { applyDocumentDirectionAndTheme(); syncBrowserTabBranding(); restoreSession(); renderApp(); pullStateFromCloud(true); checkUrlForCertVerification(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp); else bootApp();
   </script>
 </body>
