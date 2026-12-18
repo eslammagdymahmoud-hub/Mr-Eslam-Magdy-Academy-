@@ -1,11 +1,12 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mr Eslam Academy</title>
-  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='32' y='42' font-family='monospace' font-weight='900' font-size='26' fill='white' text-anchor='middle'%3E%26lt;E%26gt;%3C/text%3E%3C/svg%3E" />
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5f5f2'/%3E%3Cpath d='M21 15 L6 30 Q4 32 6 34 L21 49 L21 41 L12 32 L21 23 Z' fill='%231b527c'/%3E%3Cpath d='M43 15 L58 30 Q60 32 58 34 L43 49 L43 41 L52 32 L43 23 Z' fill='%231b527c'/%3E%3Cpath d='M23 14 H41 V21 H30 V24 L23 32 Z' fill='%230d294d'/%3E%3Crect x='30' y='29' width='10' height='6.5' fill='%230d294d'/%3E%3Cpath d='M30 37 L23 45 V50 H41 V43 H30 Z' fill='%230d294d'/%3E%3Cpath d='M23 34 L31 24 V30 L34 30 L23 43 Z' fill='%231b527c'/%3E%3C/svg%3E" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5f5f2'/%3E%3Cpath d='M21 15 L6 30 Q4 32 6 34 L21 49 L21 41 L12 32 L21 23 Z' fill='%231b527c'/%3E%3Cpath d='M43 15 L58 30 Q60 32 58 34 L43 49 L43 41 L52 32 L43 23 Z' fill='%231b527c'/%3E%3Cpath d='M23 14 H41 V21 H30 V24 L23 32 Z' fill='%230d294d'/%3E%3Crect x='30' y='29' width='10' height='6.5' fill='%230d294d'/%3E%3Cpath d='M30 37 L23 45 V50 H41 V43 H30 Z' fill='%230d294d'/%3E%3Cpath d='M23 34 L31 24 V30 L34 30 L23 43 Z' fill='%231b527c'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet" />
@@ -59,7 +60,8 @@
     const SESSION_KEY_TIMERS = 'ict_academy_exam_timers_v1';
     const SESSION_KEY_ANSWERS = 'ict_academy_exam_answers_v1';
 
-    const DEFAULT_TAB_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" rx="16" fill="#059669"/><text x="32" y="41" font-family="monospace" font-weight="900" font-size="24" fill="white" text-anchor="middle">&lt;E&gt;</text></svg>`;
+    const DEFAULT_TAB_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" rx="14" fill="#f5f5f2"/><path d="M21 15 L6 30 Q4 32 6 34 L21 49 L21 41 L12 32 L21 23 Z" fill="#1b527c"/><path d="M43 15 L58 30 Q60 32 58 34 L43 49 L43 41 L52 32 L43 23 Z" fill="#1b527c"/><path d="M23 14 H41 V21 H30 V24 L23 32 Z" fill="#0d294d"/><rect x="30" y="29" width="10" height="6.5" fill="#0d294d"/><path d="M30 37 L23 45 V50 H41 V43 H30 Z" fill="#0d294d"/><path d="M23 34 L31 24 V30 L34 30 L23 43 Z" fill="#1b527c"/></svg>`;
+    const DEFAULT_FAVICON_DATA_URL = 'data:image/svg+xml,' + encodeURIComponent(DEFAULT_TAB_LOGO_SVG.replace(' class="w-full h-full"', ''));
 
     const GRADES = [
       { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Primary 4' },
@@ -102,8 +104,8 @@
           titleEn: 'Certificate of Excellence',
           subtitleAr: 'تُمنح هذه الشهادة للطالب/ة المتفوق/ة',
           subtitleEn: 'This certificate is proudly presented to',
-          bodyAr: 'تقديراً لاجتيازه الامتحان بنجاح وتفوق متميز في مادة تكنولوجيا المعلومات والاتصالات',
-          bodyEn: 'For outstanding performance and excellence in ICT & Programming',
+          bodyAr: 'تقديراً لتفوقه المتميز وإتمامه بنجاح',
+          bodyEn: 'In recognition of outstanding achievement in',
           borderColor: '#059669',
           accentColor: '#d97706',
           bgColor: '#ffffff',
@@ -111,7 +113,7 @@
         },
         adminAuth: {
           username: 'admin',
-          password: ''
+          password: 'admin123'
         },
         admins: [],
         students: [],
@@ -119,8 +121,8 @@
           {
             id: 'u_demo_1',
             grade: 'm1',
-            titleAr: 'الوحدة الأولى: أساسيات البرمجة والويب',
-            titleEn: 'Unit 1: Programming & Web Basics'
+            titleAr: 'الوحدة الأولى: أساسيات البرمجة ببايثون',
+            titleEn: 'Unit 1: Python Programming Basics'
           }
         ],
         lessons: [
@@ -383,6 +385,18 @@
       if (typeof fn === 'function') fn(val);
     }
 
+    function updateFavicon() {
+      const customLogo = state.branding && state.branding.logoUrl;
+      const href = customLogo || DEFAULT_FAVICON_DATA_URL;
+      const iconEl = document.getElementById('dynamic-favicon');
+      const appleEl = document.getElementById('dynamic-apple-icon');
+      if (iconEl) {
+        iconEl.type = customLogo ? 'image/png' : 'image/svg+xml';
+        iconEl.href = href;
+      }
+      if (appleEl) appleEl.href = href;
+    }
+
     function applyDocumentDirectionAndTheme() {
       const html = document.documentElement;
       html.dir = ui.lang === 'en' ? 'ltr' : 'rtl';
@@ -390,6 +404,7 @@
       if (ui.dark) html.classList.add('dark');
       else html.classList.remove('dark');
       document.title = (state.branding && state.branding.academyName) || 'Mr Eslam Academy';
+      updateFavicon();
     }
 
     function setLang(l) {
@@ -2086,22 +2101,101 @@
       r.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 420, maxH = 180;
-          const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(img.width * ratio));
-          c.height = Math.max(1, Math.round(img.height * ratio));
-          const ctx = c.getContext('2d');
-          ctx.drawImage(img, 0, 0, c.width, c.height);
-          state.certificate.signatureUrl = c.toDataURL('image/png');
+          // 1) Draw at working resolution for clean edge matting
+          const workMaxW = 640, workMaxH = 280;
+          const workRatio = Math.min(workMaxW / img.width, workMaxH / img.height, 1);
+          const w = Math.max(1, Math.round(img.width * workRatio));
+          const h = Math.max(1, Math.round(img.height * workRatio));
+          const workCanvas = document.createElement('canvas');
+          workCanvas.width = w;
+          workCanvas.height = h;
+          const wCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+          wCtx.drawImage(img, 0, 0, w, h);
+
+          const imgData = wCtx.getImageData(0, 0, w, h);
+          const data = imgData.data;
+
+          // 2) Sample the 4 corners to detect if image already has transparency or solid bg
+          const cornerPts = [
+            [0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1],
+            [Math.min(3, w - 1), Math.min(3, h - 1)],
+            [Math.max(0, w - 4), Math.max(0, h - 4)]
+          ];
+          let transparentCorners = 0;
+          let sumR = 0, sumG = 0, sumB = 0, solidCount = 0;
+          cornerPts.forEach(([cx, cy]) => {
+            const idx = (cy * w + cx) * 4;
+            if (data[idx + 3] < 128) {
+              transparentCorners++;
+            } else {
+              sumR += data[idx];
+              sumG += data[idx + 1];
+              sumB += data[idx + 2];
+              solidCount++;
+            }
+          });
+
+          // 3) Remove solid background (works for both black and white/paper backgrounds)
+          if (transparentCorners < 3 && solidCount > 0) {
+            const bgR = sumR / solidCount;
+            const bgG = sumG / solidCount;
+            const bgB = sumB / solidCount;
+            const lowThresh = 38;
+            const highThresh = 95;
+            for (let i = 0; i < data.length; i += 4) {
+              const dr = data[i] - bgR;
+              const dg = data[i + 1] - bgG;
+              const db = data[i + 2] - bgB;
+              const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+              if (dist <= lowThresh) {
+                data[i + 3] = 0;
+              } else if (dist < highThresh) {
+                const factor = (dist - lowThresh) / (highThresh - lowThresh);
+                data[i + 3] = Math.round(data[i + 3] * factor);
+              }
+            }
+            wCtx.putImageData(imgData, 0, 0);
+          }
+
+          // 4) Auto-trim empty transparent margins so signature renders crisp & well-sized
+          let minX = w, minY = h, maxX = -1, maxY = -1;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              if (data[(y * w + x) * 4 + 3] > 20) {
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+
+          const pad = 6;
+          const cropX = maxX >= minX ? Math.max(0, minX - pad) : 0;
+          const cropY = maxY >= minY ? Math.max(0, minY - pad) : 0;
+          const cropW = maxX >= minX ? Math.min(w - cropX, (maxX - minX + 1) + pad * 2) : w;
+          const cropH = maxY >= minY ? Math.min(h - cropY, (maxY - minY + 1) + pad * 2) : h;
+
+          // 5) Export final transparent PNG scaled cleanly for certificate & cloud storage
+          const maxOutW = 420, maxOutH = 160;
+          const outRatio = Math.min(maxOutW / cropW, maxOutH / cropH, 1);
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = Math.max(1, Math.round(cropW * outRatio));
+          outCanvas.height = Math.max(1, Math.round(cropH * outRatio));
+          outCanvas.getContext('2d').drawImage(
+            workCanvas, cropX, cropY, cropW, cropH,
+            0, 0, outCanvas.width, outCanvas.height
+          );
+
+          state.certificate.signatureUrl = outCanvas.toDataURL('image/png');
           const stEl = document.getElementById('cd-sig-status');
           if (stEl) {
             stEl.className = 'text-[11px] font-black text-emerald-600';
-            stEl.innerHTML = '✅ ' + t('التوقيع مرفق', 'Signature attached');
+            stEl.innerHTML = '✅ ' + t('التوقيع مرفق ومفرّغ', 'Signature attached (transparent)');
           }
           document.getElementById('cd-sig-remove')?.classList.remove('hidden');
           refreshCertPreview();
-          showToast(tPlain('تم إرفاق التوقيع بنجاح ✍️ (اضغط حفظ لتثبيته على السحابة)', 'Signature attached ✍️ (click Save to sync)'), 'success');
+          showToast(tPlain('تم رفع وتفريغ خلفية التوقيع تلقائياً ✍️ (اضغط حفظ لتثبيته)', 'Signature uploaded & background removed ✍️ (click Save)'), 'success');
         };
         img.onerror = () => showToast(tPlain('تعذّر قراءة صورة التوقيع — جرّب صورة PNG أو JPG', 'Could not read signature image'), 'error');
         img.src = e.target.result;
@@ -2235,12 +2329,25 @@
       if (!f) return;
       const r = new FileReader();
       r.onload = (e) => {
-        state.branding[field] = e.target.result;
-        saveState();
-        showToast(tPlain('تم رفع الصورة بنجاح 🖼️', 'Image uploaded 🖼️'), 'success');
-        renderApp();
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = field === 'logoUrl' ? 256 : 512;
+          const ratio = Math.min(maxDim / img.width, maxDim / img.height, 1);
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * ratio));
+          c.height = Math.max(1, Math.round(img.height * ratio));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          state.branding[field] = c.toDataURL('image/png');
+          saveState();
+          updateFavicon();
+          showToast(tPlain('تم رفع الصورة وتحديث الشعار بنجاح 🖼️', 'Image uploaded & favicon updated 🖼️'), 'success');
+          renderApp();
+        };
+        img.onerror = () => showToast(tPlain('تعذّر قراءة الصورة', 'Could not read image'), 'error');
+        img.src = e.target.result;
       };
       r.readAsDataURL(f);
+      input.value = '';
     }
 
     function downloadFullBackup() {
