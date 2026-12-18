@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -207,6 +207,7 @@
       waMsgMode: 'login',
       waCustomText: 'السلام عليكم يا {name} 🌟\nتذكير هام من منصة Mr Eslam Academy بخصوص حصة اليوم.',
       waAppMode: 'business',
+      waDesktopMode: 'app',
       curriculumGrade: 'm1',
       selectedPromptType: 'book',
       qbankSubTab: 'standalone',
@@ -274,6 +275,7 @@
         .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
         .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
         .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ـ/g, '')
+        .replace(/[.,?!؟،؛:"'()\[\]{}\-_\/\\]/g, ' ')
         .replace(/\s+/g, ' ').trim();
     }
 
@@ -405,7 +407,7 @@
     }
 
     function saveUiPrefs() {
-      try { localStorage.setItem(STORAGE_KEY_UI_PREFS, JSON.stringify({ lang: ui.lang, dark: ui.dark, waAppMode: ui.waAppMode })); } catch {}
+      try { localStorage.setItem(STORAGE_KEY_UI_PREFS, JSON.stringify({ lang: ui.lang, dark: ui.dark, waAppMode: ui.waAppMode, waDesktopMode: ui.waDesktopMode })); } catch {}
     }
 
     function loadUiPrefs() {
@@ -414,6 +416,7 @@
         if (['ar', 'en', 'both'].includes(p.lang)) ui.lang = p.lang;
         if (typeof p.dark === 'boolean') ui.dark = p.dark;
         if (['business', 'regular', 'web'].includes(p.waAppMode)) ui.waAppMode = p.waAppMode;
+        if (['app', 'web'].includes(p.waDesktopMode)) ui.waDesktopMode = p.waDesktopMode;
       } catch {}
     }
 
@@ -914,16 +917,26 @@
       const st = getActiveStudent();
 
       qs.forEach(q => {
-        const userAns = String(draft[q.id] ?? '').trim();
+        const domEssayEl = document.getElementById(`essay-input-${q.id}`);
+        const userAns = String(domEssayEl ? domEssayEl.value : (draft[q.id] ?? '')).trim();
         let isCorrect = false;
         if (String(q.type || 'MCQ').toUpperCase() === 'ESSAY') {
           const norm = normalizeArabicText(userAns);
-          const kws = String(q.keywords || '').split(/[,،]/).map(k => normalizeArabicText(k)).filter(Boolean);
-          if (norm && kws.length) {
-            const hits = kws.filter(k => norm.includes(k)).length;
-            isCorrect = hits >= Math.max(1, Math.ceil(kws.length * 0.4));
-          } else {
-            isCorrect = norm.length >= 10 && norm.split(/\s+/).length >= 2;
+          const normCorrectAr = normalizeArabicText(q.correctAnswer || '');
+          const normCorrectEn = normalizeArabicText(q.correctAnswerEn || '');
+          const kws = String(q.keywords || '').split(/[,،;\n]+/).map(k => normalizeArabicText(k)).filter(Boolean);
+
+          if (norm) {
+            const matchesFullAnswer =
+              (normCorrectAr && (norm === normCorrectAr || norm.includes(normCorrectAr))) ||
+              (normCorrectEn && (norm === normCorrectEn || norm.includes(normCorrectEn)));
+            const matchesKeyword = kws.length > 0 && kws.some(k => norm.includes(k));
+
+            if (matchesFullAnswer || matchesKeyword) {
+              isCorrect = true;
+            } else if (!normCorrectAr && !normCorrectEn && kws.length === 0) {
+              isCorrect = norm.length >= 3;
+            }
           }
         } else {
           isCorrect = userAns.toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
@@ -996,6 +1009,12 @@
       renderApp();
     }
 
+    function setWaDesktopMode(mode) {
+      ui.waDesktopMode = mode;
+      saveUiPrefs();
+      renderApp();
+    }
+
     function launchWhatsApp(phoneRaw, msg) {
       const phone = toIntlWhatsAppPhone(phoneRaw);
       if (!phone) return showToast(tPlain('رقم الهاتف غير صالح!', 'Invalid phone number!'), 'error');
@@ -1026,18 +1045,14 @@
         return;
       }
 
-      const webUrl = `https://web.whatsapp.com/send?phone=${phone}&text=${encoded}`;
-      try {
-        if (__waWebWindowRef && !__waWebWindowRef.closed) {
-          __waWebWindowRef.location.href = webUrl;
-          __waWebWindowRef.focus();
-        } else {
-          __waWebWindowRef = window.open(webUrl, 'mr_eslam_whatsapp_web_tab');
-          if (__waWebWindowRef) __waWebWindowRef.focus();
-        }
-      } catch {
-        __waWebWindowRef = window.open(webUrl, 'mr_eslam_whatsapp_web_tab');
+      // On Desktop: use native WhatsApp Desktop app protocol (instant, zero new tabs/reloads)
+      if (ui.waDesktopMode === 'app') {
+        window.location.href = `whatsapp://send?phone=${phone}&text=${encoded}`;
+        return;
       }
+
+      const webUrl = `https://web.whatsapp.com/send?phone=${phone}&text=${encoded}`;
+      window.open(webUrl, '_blank', 'noopener');
     }
 
     function buildStudentLoginMessage(st) {
@@ -1983,7 +1998,13 @@
       if (cfg.signatureUrl) {
         const img = new Image();
         img.onload = () => {
-          ctx.drawImage(img, W - 300, 505, 160, 70);
+          const maxW = 190, maxH = 85;
+          const ratio = Math.min(maxW / (img.width || maxW), maxH / (img.height || maxH), 1);
+          const drawW = (img.width || maxW) * ratio;
+          const drawH = (img.height || maxH) * ratio;
+          const x = (W - 220) - drawW / 2;
+          const y = 575 - drawH;
+          ctx.drawImage(img, x, y, drawW, drawH);
         };
         img.src = cfg.signatureUrl;
       }
@@ -2031,10 +2052,12 @@
             <label class="flex items-center gap-1.5 font-black"><span>${t('الإطار', 'Border')}</span><input id="cd-border" type="color" value="${escapeHtml(c.borderColor || '#059669')}" oninput="refreshCertPreview()" /></label>
             <label class="flex items-center gap-1.5 font-black"><span>${t('التميّز', 'Accent')}</span><input id="cd-accent" type="color" value="${escapeHtml(c.accentColor || '#d97706')}" oninput="refreshCertPreview()" /></label>
             <label class="flex items-center gap-1.5 font-black"><span>${t('الخلفية', 'Background')}</span><input id="cd-bg" type="color" value="${escapeHtml(c.bgColor || '#ffffff')}" oninput="refreshCertPreview()" /></label>
-            <label class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black cursor-pointer">
+            <label class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-black cursor-pointer hover:bg-emerald-100 transition">
               ✍️ ${t('رفع صورة توقيعك', 'Upload Signature')}
-              <input type="file" accept="image/*" onchange="handleCertSignatureUpload(this)" class="hidden" />
+              <input id="cd-sig-file" type="file" accept="image/*" onchange="handleCertSignatureUpload(this)" class="hidden" />
             </label>
+            <span id="cd-sig-status" class="text-[11px] font-black ${c.signatureUrl ? 'text-emerald-600' : 'text-slate-400'}">${c.signatureUrl ? '✅ ' + t('التوقيع مرفق', 'Signature attached') : t('لم يتم إرفاق توقيع', 'No signature yet')}</span>
+            <button type="button" id="cd-sig-remove" onclick="removeCertSignature()" class="${c.signatureUrl ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️ ${t('حذف التوقيع', 'Remove')}</button>
           </div>
           <button type="button" onclick="saveCertDesigner()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ تصميم الشهادة + السحابة', 'Save Certificate Design')}</button>
         </div>
@@ -2061,10 +2084,42 @@
       if (!f) return;
       const r = new FileReader();
       r.onload = (e) => {
-        state.certificate.signatureUrl = e.target.result;
-        refreshCertPreview();
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 420, maxH = 180;
+          const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * ratio));
+          c.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          state.certificate.signatureUrl = c.toDataURL('image/png');
+          const stEl = document.getElementById('cd-sig-status');
+          if (stEl) {
+            stEl.className = 'text-[11px] font-black text-emerald-600';
+            stEl.innerHTML = '✅ ' + t('التوقيع مرفق', 'Signature attached');
+          }
+          document.getElementById('cd-sig-remove')?.classList.remove('hidden');
+          refreshCertPreview();
+          showToast(tPlain('تم إرفاق التوقيع بنجاح ✍️ (اضغط حفظ لتثبيته على السحابة)', 'Signature attached ✍️ (click Save to sync)'), 'success');
+        };
+        img.onerror = () => showToast(tPlain('تعذّر قراءة صورة التوقيع — جرّب صورة PNG أو JPG', 'Could not read signature image'), 'error');
+        img.src = e.target.result;
       };
       r.readAsDataURL(f);
+      input.value = '';
+    }
+
+    function removeCertSignature() {
+      state.certificate.signatureUrl = '';
+      const stEl = document.getElementById('cd-sig-status');
+      if (stEl) {
+        stEl.className = 'text-[11px] font-black text-slate-400';
+        stEl.innerHTML = t('لم يتم إرفاق توقيع', 'No signature yet');
+      }
+      document.getElementById('cd-sig-remove')?.classList.add('hidden');
+      refreshCertPreview();
+      showToast(tPlain('تم حذف التوقيع', 'Signature removed'), 'info');
     }
 
     function saveCertDesigner() {
@@ -2497,7 +2552,7 @@
               return `
                 <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border space-y-2">
                   <p class="text-sm font-black">${idx + 1}. ${t(q.questionAr, q.questionEn)}</p>
-                  <textarea rows="3" oninput="saveExamAnswerDraft('${escapeHtml(examEntity.id)}','${escapeHtml(q.id)}',this.value)" placeholder="${tAttr('اكتب إجابتك هنا...', 'Write your answer here...')}" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(saved)}</textarea>
+                  <textarea id="essay-input-${escapeHtml(q.id)}" rows="3" oninput="saveExamAnswerDraft('${escapeHtml(examEntity.id)}','${escapeHtml(q.id)}',this.value)" placeholder="${tAttr('اكتب إجابتك هنا...', 'Write your answer here...')}" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(saved)}</textarea>
                 </div>`;
             }
             const letters = ['A', 'B', 'C', 'D'];
@@ -2837,19 +2892,21 @@
                 <button type="button" onclick="setWaAppMode('regular')" class="px-3 py-1.5 rounded-xl ${ui.waAppMode === 'regular' ? 'bg-emerald-600 text-white shadow' : ''}">${t('واتساب عادي', 'Regular')}</button>
                 <button type="button" onclick="setWaAppMode('web')" class="px-3 py-1.5 rounded-xl ${ui.waAppMode === 'web' ? 'bg-emerald-600 text-white shadow' : ''}">wa.me</button>
               </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
+                <span class="px-2 text-slate-500">💻 ${t('الكمبيوتر:', 'Desktop:')}</span>
+                <button type="button" onclick="setWaDesktopMode('app')" class="px-3 py-1.5 rounded-xl ${ui.waDesktopMode === 'app' ? 'bg-emerald-600 text-white shadow' : ''}">${t('تطبيق واتساب (سريع بلا تبويبات)', 'Desktop App (Instant)')}</button>
+                <button type="button" onclick="setWaDesktopMode('web')" class="px-3 py-1.5 rounded-xl ${ui.waDesktopMode === 'web' ? 'bg-emerald-600 text-white shadow' : ''}">WhatsApp Web</button>
+              </div>
             </div>
 
             <div class="flex flex-wrap gap-2 text-xs font-black">
-              <button type="button" onclick="ui.waMsgMode='login';renderApp();" class="px-4 py-2 rounded-xl border ${ui.waMsgMode === 'login' ? 'bg-slate-900 text-white dark:bg-emerald-600' : 'bg-slate-50 dark:bg-slate-800'}">🔑 ${t('بيانات الدخول', 'Login Credentials')}</button>
-              <button type="button" onclick="ui.waMsgMode='parent';renderApp();" class="px-4 py-2 rounded-xl border ${ui.waMsgMode === 'parent' ? 'bg-slate-900 text-white dark:bg-emerald-600' : 'bg-slate-50 dark:bg-slate-800'}">📊 ${t('تقرير ولي الأمر', 'Parent Report')}</button>
-              <button type="button" onclick="ui.waMsgMode='custom';renderApp();" class="px-4 py-2 rounded-xl border ${ui.waMsgMode === 'custom' ? 'bg-slate-900 text-white dark:bg-emerald-600' : 'bg-slate-50 dark:bg-slate-800'}">✍️ ${t('رسالة مخصصة', 'Custom Message')}</button>
+              <button type="button" onclick="ui.waMsgMode='login';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'login' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">🔑 ${t('بيانات الدخول', 'Login Info')}</button>
+              <button type="button" onclick="ui.waMsgMode='parent';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'parent' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">👨‍👩‍👧 ${t('تقرير ولي الأمر', 'Parent Report')}</button>
+              <button type="button" onclick="ui.waMsgMode='custom';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'custom' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">✏️ ${t('رسالة مخصصة', 'Custom Message')}</button>
             </div>
 
             ${ui.waMsgMode === 'custom' ? `
-              <div class="space-y-1.5">
-                <textarea rows="3" oninput="ui.waCustomText=this.value" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(ui.waCustomText)}</textarea>
-                <p class="text-[10px] font-bold text-slate-400">${t('متغيرات ذكية:', 'Variables:')} <code dir="ltr">{name}</code> • <code dir="ltr">{username}</code> • <code dir="ltr">{password}</code> • <code dir="ltr">{grade}</code></p>
-              </div>
+              <textarea rows="3" oninput="ui.waCustomText=this.value;" placeholder="${tAttr('استخدم {name} لاسم الطالب و {grade} للمرحلة', 'Use {name} and {grade}')}" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(ui.waCustomText)}</textarea>
             ` : ''}
 
             <div class="flex flex-wrap gap-2 text-xs">
@@ -2857,81 +2914,80 @@
                 <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
                 ${GRADES.map(g => `<option value="${g.id}" ${ui.waGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
-              <input value="${escapeHtml(ui.waSearch)}" oninput="ui.waSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث بالاسم أو الرقم...', 'Search name or phone...')}" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <input value="${escapeHtml(ui.waSearch)}" oninput="ui.waSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث بالاسم أو الرقم...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
-          </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            ${list.length ? list.map(st => `
-              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <div class="min-w-0 space-y-0.5">
-                  <p class="text-xs font-black truncate">${escapeHtml(st.name)} <span class="text-[10px] text-slate-400">(${escapeHtml(getGradeDisplayName(st.grade))})</span></p>
-                  <p class="text-[11px] font-mono text-slate-500" dir="ltr">👤 ${escapeHtml(st.username)} / ${escapeHtml(st.password)}</p>
-                  <p class="text-[10px] font-mono text-slate-500" dir="ltr">📱 ${escapeHtml(st.phone || '—')} ${st.parentPhone ? `| 👨‍👩‍👧 ${escapeHtml(st.parentPhone)}` : ''}</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="copyStudentWhatsAppById('${escapeHtml(st.id)}','${ui.waMsgMode}')" title="${tAttr('نسخ الرسالة', 'Copy')}" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">📋</button>
-                  ${st.phone ? `<button type="button" onclick="sendStudentWhatsAppById('${escapeHtml(st.id)}','student','${ui.waMsgMode}')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">📲 ${t('للطالب', 'Student')}</button>` : ''}
-                  ${st.parentPhone ? `<button type="button" onclick="sendStudentWhatsAppById('${escapeHtml(st.id)}','parent','${ui.waMsgMode}')" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">👨‍👩‍👧 ${t('لولي الأمر', 'Parent')}</button>` : ''}
-                </div>
-              </div>
-            `).join('') : `<div class="col-span-full p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border text-xs font-bold text-slate-400">${t('لا يوجد طلاب مطابقون.', 'No matching students.')}</div>`}
+            <div class="space-y-2">
+              ${list.length ? list.map(st => `
+                <div class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p class="font-black">${escapeHtml(st.name)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(st.grade))}</span></p>
+                    <p class="font-mono text-[11px] text-slate-500" dir="ltr">📱 ${escapeHtml(st.phone || '—')} | 👨‍👩‍👧 ${escapeHtml(st.parentPhone || '—')}</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${st.phone ? `<button type="button" onclick="sendStudentWhatsAppById('${st.id}','student','${ui.waMsgMode}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📲 ${t('للطالب', 'Student')}</button>` : ''}
+                    ${st.parentPhone ? `<button type="button" onclick="sendStudentWhatsAppById('${st.id}','parent','${ui.waMsgMode}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black">👨‍👩‍👧 ${t('لولي الأمر', 'Parent')}</button>` : ''}
+                    <button type="button" onclick="copyStudentWhatsAppById('${st.id}','${ui.waMsgMode}')" title="${tAttr('نسخ الرسالة', 'Copy Message')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">📋</button>
+                  </div>
+                </div>`).join('') : `<p class="p-8 text-center text-slate-400 font-bold">${t('لا يوجد طلاب في هذه القائمة.', 'No students found.')}</p>`}
+            </div>
           </div>
         </div>`;
     }
 
     function renderAdminCurriculumTab() {
-      const units = (state.units || []).filter(u => u.grade === ui.curriculumGrade);
-      const lessons = (state.lessons || []).filter(l => l.grade === ui.curriculumGrade);
-
+      const gUnits = (state.units || []).filter(u => u.grade === ui.curriculumGrade);
       return `
-        <div class="space-y-4">
-          <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-2.5 text-xs">
-            <div class="flex flex-wrap items-center gap-2">
-              <select onchange="ui.curriculumGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-black">
-                ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
-              </select>
-              <select onchange="ui.selectedPromptType=this.value" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="book" ${ui.selectedPromptType === 'book' ? 'selected' : ''}>📚 ${tAttr('الكتاب / المنهج كامل (ثنائي اللغة)', 'Full Book (Bilingual)')}</option>
-                <option value="lesson" ${ui.selectedPromptType === 'lesson' ? 'selected' : ''}>📘 ${tAttr('درس واحد شامل', 'Single Lesson')}</option>
-                <option value="questions" ${ui.selectedPromptType === 'questions' ? 'selected' : ''}>❓ ${tAttr('أسئلة فقط', 'Questions Only')}</option>
-                <option value="exam" ${ui.selectedPromptType === 'exam' ? 'selected' : ''}>🏆 ${tAttr('امتحان معتمد (20/20/20/40)', 'Certified Exam (20/20/20/40)')}</option>
-              </select>
-              <button type="button" onclick="copySelectedPreparationPrompt()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-black">📋 ${t('نسخ برومبت تحضير', 'Copy Prompt')}</button>
+        <div class="space-y-5">
+          <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <select onchange="ui.curriculumGrade=this.value;renderApp();" class="px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 text-xs font-black">
+                  ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                </select>
+                <button type="button" onclick="addNewUnitPrompt()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">➕ ${t('إضافة وحدة', 'Add Unit')}</button>
+                <button type="button" onclick="openImportJsonModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black">📦 ${t('استيراد JSON', 'Import JSON')}</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select onchange="ui.selectedPromptType=this.value;" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                  <option value="book" ${ui.selectedPromptType === 'book' ? 'selected' : ''}>📚 ${tAttr('الكتاب كامل', 'Full Book')}</option>
+                  <option value="lesson" ${ui.selectedPromptType === 'lesson' ? 'selected' : ''}>📘 ${tAttr('درس واحد شامل', 'Single Lesson')}</option>
+                  <option value="questions" ${ui.selectedPromptType === 'questions' ? 'selected' : ''}>❓ ${tAttr('أسئلة فقط', 'Questions Only')}</option>
+                  <option value="exam" ${ui.selectedPromptType === 'exam' ? 'selected' : ''}>🏆 ${tAttr('امتحان معتمد 20/20/20/40', 'Certified Exam')}</option>
+                </select>
+                <button type="button" onclick="copySelectedPreparationPrompt()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-black">📋 ${t('نسخ برومبت تحضير', 'Copy Prompt')}</button>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="openImportJsonModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-black">📦 ${t('استيراد JSON', 'Import JSON')}</button>
-              <button type="button" onclick="addNewUnitPrompt()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-black">+ ${t('إضافة وحدة', 'Add Unit')}</button>
-            </div>
-          </div>
 
-          <div class="space-y-3">
-            ${units.length ? units.map(u => {
-              const uLessons = lessons.filter(l => l.unitId === u.id);
-              return `
-                <div class="rounded-3xl bg-white dark:bg-slate-900 border overflow-hidden">
-                  <div class="p-4 bg-slate-50 dark:bg-slate-800/50 border-b flex flex-wrap items-center justify-between gap-2">
-                    <h4 class="font-black text-sm">📁 ${t(u.titleAr, u.titleEn)}</h4>
-                    <div class="flex gap-1.5 text-xs">
-                      <button type="button" onclick="openLessonEditorModal('${u.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">+ ${t('درس جديد', 'Add Lesson')}</button>
-                      <button type="button" onclick="deleteUnit('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
+            <div class="space-y-3">
+              ${gUnits.length ? gUnits.map(u => {
+                const uLessons = (state.lessons || []).filter(l => l.unitId === u.id);
+                return `
+                  <div class="rounded-2xl border overflow-hidden">
+                    <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                      <span>📁 ${t(u.titleAr, u.titleEn)} (${uLessons.length})</span>
+                      <div class="flex gap-1.5">
+                        <button type="button" onclick="openLessonEditorModal('${u.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white">➕ ${t('درس جديد', 'New Lesson')}</button>
+                        <button type="button" onclick="deleteUnit('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600">🗑️</button>
+                      </div>
                     </div>
-                  </div>
-                  <div class="p-4 space-y-2 text-xs">
-                    ${uLessons.length ? uLessons.map(l => `
-                      <div class="p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p class="font-black">${t(l.titleAr, l.titleEn)}</p>
-                          <p class="text-[11px] text-slate-400">💻 ${l.labType || 'Python 3'} • 📝 ${(l.questions || []).length} Qs • ⏱️ ${l.examDurationMinutes || 0}m</p>
-                        </div>
-                        <div class="flex gap-1">
-                          <button type="button" onclick="openLessonEditorModal('${u.id}','${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
-                          <button type="button" onclick="deleteLesson('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
-                        </div>
-                      </div>`).join('') : `<p class="text-slate-400 font-bold">${t('لا توجد دروس في هذه الوحدة بعد.', 'No lessons in this unit yet.')}</p>`}
-                  </div>
-                </div>`;
-            }).join('') : `<div class="p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border text-xs font-bold text-slate-400">${t('لا توجد وحدات لهذه المرحلة بعد.', 'No units for this grade yet.')}</div>`}
+                    <div class="p-3 space-y-2">
+                      ${uLessons.length ? uLessons.map(l => `
+                        <div class="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div>
+                            <p class="font-black">${t(l.titleAr, l.titleEn)} ${l.certified ? '🎓' : ''}</p>
+                            <p class="text-[11px] text-slate-400">💻 ${l.labType || 'Python 3'} • 📝 ${(l.questions || []).length} Qs • ⏱️ ${l.examDurationMinutes || 0}m</p>
+                          </div>
+                          <div class="flex gap-1">
+                            <button type="button" onclick="openLessonEditorModal('${u.id}','${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
+                            <button type="button" onclick="openQuestionEditorModal('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-black">➕❓</button>
+                            <button type="button" onclick="deleteLesson('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
+                          </div>
+                        </div>`).join('') : `<p class="text-xs text-slate-400 p-2">${t('لا توجد دروس في هذه الوحدة بعد.', 'No lessons in this unit yet.')}</p>`}
+                    </div>
+                  </div>`;
+              }).join('') : `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لا توجد وحدات لهذه المرحلة بعد.', 'No units for this grade yet.')}</p>`}
+            </div>
           </div>
         </div>`;
     }
@@ -2955,113 +3011,83 @@
       const filteredLessonQs = lessonQs.filter(q => {
         if (ui.qbankGrade !== 'all' && q.grade !== ui.qbankGrade) return false;
         if (ui.qbankType !== 'all' && q.type !== ui.qbankType) return false;
-        if (ui.qbankDifficulty !== 'all' && (q.difficulty || 'medium') !== ui.qbankDifficulty) return false;
         if (qSearch && !(q.questionAr || '').toLowerCase().includes(qSearch) && !(q.questionEn || '').toLowerCase().includes(qSearch)) return false;
         return true;
       });
 
       return `
         <div class="space-y-4">
-          <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex flex-wrap gap-1.5 text-xs font-black">
-              <button type="button" onclick="ui.qbankSubTab='standalone';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.qbankSubTab === 'standalone' ? 'bg-slate-900 text-white dark:bg-emerald-600' : 'bg-slate-100 dark:bg-slate-800'}">🗃️ ${t('بنك الأسئلة المنفصل', 'Standalone Bank')} (${standaloneQs.length})</button>
-              <button type="button" onclick="ui.qbankSubTab='exams';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.qbankSubTab === 'exams' ? 'bg-slate-900 text-white dark:bg-emerald-600' : 'bg-slate-100 dark:bg-slate-800'}">🏆 ${t('الامتحانات المنفصلة', 'Standalone Exams')} (${standaloneExams.length})</button>
-              <button type="button" onclick="ui.qbankSubTab='lessons';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.qbankSubTab === 'lessons' ? 'bg-slate-900 text-white dark:bg-emerald-600' : 'bg-slate-100 dark:bg-slate-800'}">📘 ${t('أسئلة الدروس المدمجة', 'Lesson Questions')} (${lessonQs.length})</button>
+          <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5 text-xs font-black">
+                <button type="button" onclick="ui.qbankSubTab='standalone';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.qbankSubTab === 'standalone' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">🗃️ ${t('بنك الأسئلة المنفصل', 'Standalone Bank')} (${standaloneQs.length})</button>
+                <button type="button" onclick="ui.qbankSubTab='exams';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.qbankSubTab === 'exams' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">🏆 ${t('الامتحانات المنفصلة', 'Standalone Exams')} (${standaloneExams.length})</button>
+                <button type="button" onclick="ui.qbankSubTab='lessons';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.qbankSubTab === 'lessons' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">📚 ${t('أسئلة الدروس', 'Lesson Questions')} (${lessonQs.length})</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-xs font-black">
+                <button type="button" onclick="openStandaloneQuestionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white">➕ ${t('سؤال منفصل', 'New Question')}</button>
+                <button type="button" onclick="openImportStandaloneQuestionsModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white">📥 ${t('استيراد JSON', 'Import JSON')}</button>
+                <button type="button" onclick="openGenerateExamModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950">⚡ ${t('توليد امتحان منفصل', 'Generate Exam')}</button>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="openStandaloneQuestionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">+ ${t('سؤال للبنك المنفصل', 'Add Standalone Q')}</button>
-              <button type="button" onclick="openImportStandaloneQuestionsModal()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">📥 ${t('استيراد JSON للبنك', 'Import JSON')}</button>
-              <button type="button" onclick="openGenerateExamModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">⚡ ${t('توليد امتحان منفصل', 'Generate Exam')}</button>
-            </div>
-          </div>
 
-          ${ui.qbankSubTab === 'exams' ? `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              ${standaloneExams.length ? standaloneExams.map(ex => `
-                <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex items-start justify-between gap-3 text-xs">
-                  <div class="space-y-1">
-                    <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
-                      <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">${escapeHtml(getGradeDisplayName(ex.grade))}</span>
-                      <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">📝 ${(ex.questions || []).length} ${t('سؤال', 'Qs')}</span>
-                      <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">⏱️ ${ex.examDurationMinutes || 0}m</span>
-                      <span class="px-2 py-0.5 rounded ${ex.active !== false ? 'bg-emerald-600 text-white' : 'bg-rose-100 text-rose-700'}">${ex.active !== false ? t('منشور للطلاب', 'Active') : t('مخفي', 'Hidden')}</span>
+            ${ui.qbankSubTab === 'exams' ? `
+              <div class="space-y-2.5">
+                ${standaloneExams.length ? standaloneExams.map(ex => `
+                  <div class="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p class="font-black">🏆 ${t(ex.titleAr, ex.titleEn)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(ex.grade))}</span></p>
+                      <p class="text-[11px] text-slate-400">📝 ${(ex.questions || []).length} Qs • ⏱️ ${ex.examDurationMinutes || 0}m • ${ex.active !== false ? '✅ منشور للطلاب' : '⛔ مخفي'}</p>
                     </div>
-                    <p class="text-sm font-black">🏆 ${t(ex.titleAr, ex.titleEn)}</p>
-                  </div>
-                  <div class="flex gap-1 shrink-0">
-                    <button type="button" onclick="toggleStandaloneExamActive('${ex.id}')" title="${tAttr('إظهار/إخفاء', 'Show/Hide')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${ex.active !== false ? '👁️' : '🙈'}</button>
-                    <button type="button" onclick="deleteStandaloneExam('${ex.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
-                  </div>
-                </div>
-              `).join('') : `<div class="col-span-full p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border text-xs font-bold text-slate-400">${t('لا توجد امتحانات منفصلة بعد — اضغط «⚡ توليد امتحان منفصل» لإنشاء أول امتحان.', 'No standalone exams yet — click Generate Exam.')}</div>`}
-            </div>
-          ` : `
-            <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap gap-2 text-xs">
-              <select onchange="ui.qbankGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
-                ${GRADES.map(g => `<option value="${g.id}" ${ui.qbankGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
-              </select>
-              ${ui.qbankSubTab === 'standalone' ? `
-                <select onchange="ui.qbankCategory=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                  <option value="all">${tAttr('كل التصنيفات', 'All Categories')}</option>
-                  ${cats.map(c => `<option value="${escapeHtml(c)}" ${ui.qbankCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                    <div class="flex gap-1.5">
+                      <button type="button" onclick="toggleStandaloneExamActive('${ex.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${ex.active !== false ? '👁️ إخفاء' : '✅ نشر'}</button>
+                      <button type="button" onclick="deleteStandaloneExam('${ex.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
+                    </div>
+                  </div>`).join('') : `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لم يتم إنشاء امتحانات منفصلة بعد — اضغط "⚡ توليد امتحان منفصل".', 'No standalone exams yet.')}</p>`}
+              </div>
+            ` : `
+              <div class="flex flex-wrap gap-2 text-xs">
+                <select onchange="ui.qbankGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                  <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
+                  ${GRADES.map(g => `<option value="${g.id}" ${ui.qbankGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
                 </select>
-              ` : ''}
-              <select onchange="ui.qbankType=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${tAttr('كل الأنواع', 'All Types')}</option>
-                <option value="MCQ" ${ui.qbankType === 'MCQ' ? 'selected' : ''}>MCQ</option>
-                <option value="ESSAY" ${ui.qbankType === 'ESSAY' ? 'selected' : ''}>ESSAY</option>
-              </select>
-              <select onchange="ui.qbankDifficulty=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${tAttr('كل المستويات', 'All Levels')}</option>
-                <option value="easy" ${ui.qbankDifficulty === 'easy' ? 'selected' : ''}>Easy</option>
-                <option value="medium" ${ui.qbankDifficulty === 'medium' ? 'selected' : ''}>Medium</option>
-                <option value="above_medium" ${ui.qbankDifficulty === 'above_medium' ? 'selected' : ''}>Above Medium</option>
-                <option value="hard" ${ui.qbankDifficulty === 'hard' ? 'selected' : ''}>Hard</option>
-              </select>
-              <input value="${escapeHtml(ui.qbankSearch)}" oninput="ui.qbankSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث في الأسئلة...', 'Search questions...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-            </div>
+                ${ui.qbankSubTab === 'standalone' ? `
+                  <select onchange="ui.qbankCategory=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                    <option value="all">${tAttr('كل التصنيفات', 'All Categories')}</option>
+                    ${cats.map(c => `<option value="${escapeHtml(c)}" ${ui.qbankCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                  </select>` : ''}
+                <select onchange="ui.qbankType=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                  <option value="all">${tAttr('كل الأنواع', 'All Types')}</option>
+                  <option value="MCQ" ${ui.qbankType === 'MCQ' ? 'selected' : ''}>MCQ</option>
+                  <option value="ESSAY" ${ui.qbankType === 'ESSAY' ? 'selected' : ''}>ESSAY</option>
+                </select>
+                <input value="${escapeHtml(ui.qbankSearch)}" oninput="ui.qbankSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('ابحث في الأسئلة...', 'Search questions...')}" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              </div>
 
-            <div class="space-y-2.5">
-              ${ui.qbankSubTab === 'standalone' ? (
-                filteredStandalone.length ? filteredStandalone.map(q => `
-                  <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border flex items-start justify-between gap-3 text-xs">
-                    <div class="space-y-1">
+              <div class="space-y-2">
+                ${(ui.qbankSubTab === 'standalone' ? filteredStandalone : filteredLessonQs).map(q => `
+                  <div class="p-3.5 rounded-2xl border flex flex-wrap items-start justify-between gap-2 text-xs">
+                    <div class="space-y-1 flex-1">
                       <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
-                        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(q.grade))}</span>
-                        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">🏷️ ${escapeHtml(q.category || 'عام')}</span>
-                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">${q.type}</span>
-                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${q.difficulty || 'medium'}</span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${escapeHtml(getGradeDisplayName(q.grade))}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(q.type || 'MCQ')}</span>
+                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(q.difficulty || 'medium')}</span>
+                        ${q.category ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">${escapeHtml(q.category)}</span>` : ''}
                       </div>
                       <p class="font-black">${t(q.questionAr, q.questionEn)}</p>
-                      <p class="text-emerald-600 font-bold">✅ ${escapeHtml(q.correctAnswer)}</p>
+                      <p class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">✔️ ${escapeHtml(q.correctAnswer || '')} ${q.keywords ? `| 🔑 ${escapeHtml(q.keywords)}` : ''}</p>
                     </div>
-                    <div class="flex gap-1 shrink-0">
-                      <button type="button" onclick="openStandaloneQuestionModal('${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
-                      <button type="button" onclick="deleteStandaloneQuestion('${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
+                    <div class="flex gap-1">
+                      ${ui.qbankSubTab === 'standalone'
+                        ? `<button type="button" onclick="openStandaloneQuestionModal('${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
+                           <button type="button" onclick="deleteStandaloneQuestion('${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>`
+                        : `<button type="button" onclick="openQuestionEditorModal('${q.lessonId}','${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
+                           <button type="button" onclick="deleteQuestionFromBank('${q.lessonId}','${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>`}
                     </div>
-                  </div>`).join('') : `<p class="p-8 text-center text-xs font-bold text-slate-400">${t('لا توجد أسئلة في البنك المنفصل بعد.', 'No standalone questions yet.')}</p>`
-              ) : (
-                filteredLessonQs.length ? filteredLessonQs.map(q => `
-                  <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border flex items-start justify-between gap-3 text-xs">
-                    <div class="space-y-1">
-                      <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
-                        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(q.grade))}</span>
-                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">${q.type}</span>
-                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${q.difficulty || 'medium'}</span>
-                        <span class="text-slate-400">${escapeHtml(q.lessonTitle)}</span>
-                      </div>
-                      <p class="font-black">${t(q.questionAr, q.questionEn)}</p>
-                      <p class="text-emerald-600 font-bold">✅ ${escapeHtml(q.correctAnswer)}</p>
-                    </div>
-                    <div class="flex gap-1 shrink-0">
-                      <button type="button" onclick="openQuestionEditorModal('${q.lessonId}','${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
-                      <button type="button" onclick="deleteQuestionFromBank('${q.lessonId}','${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
-                    </div>
-                  </div>`).join('') : `<p class="p-8 text-center text-xs font-bold text-slate-400">${t('لا توجد أسئلة دروس مطابقة.', 'No matching lesson questions.')}</p>`
-              )}
-            </div>
-          `}
+                  </div>`).join('') || `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لا توجد أسئلة مطابقة.', 'No matching questions.')}</p>`}
+              </div>
+            `}
+          </div>
         </div>`;
     }
 
@@ -3072,35 +3098,34 @@
         if (q && !(g.studentName || '').toLowerCase().includes(q) && !(g.lessonTitle || '').toLowerCase().includes(q)) return false;
         return true;
       });
-
       return `
-        <div class="space-y-4">
-          <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap gap-2 flex-1">
-              <select onchange="ui.gradesFilterGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
-                ${GRADES.map(g => `<option value="${g.id}" ${ui.gradesFilterGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
-              </select>
-              <input value="${escapeHtml(ui.gradesSearch)}" oninput="ui.gradesSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث باسم الطالب أو الامتحان...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-            </div>
-            <div class="flex gap-2">
-              <button type="button" onclick="openCertDesignerModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-black">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
-              <button type="button" onclick="exportGradesExcel()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-black">📊 Excel</button>
+        <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-black">📊 ${t('سجل الدرجات والشهادات', 'Grades & Certificates')} (${list.length})</h3>
+            <div class="flex flex-wrap gap-2 text-xs font-black">
+              <button type="button" onclick="openCertDesignerModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
+              <button type="button" onclick="exportGradesExcel()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white">📊 Excel</button>
             </div>
           </div>
-
+          <div class="flex flex-wrap gap-2 text-xs">
+            <select onchange="ui.gradesFilterGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
+              ${GRADES.map(g => `<option value="${g.id}" ${ui.gradesFilterGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+            </select>
+            <input value="${escapeHtml(ui.gradesSearch)}" oninput="ui.gradesSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث باسم الطالب أو الامتحان...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+          </div>
           <div class="space-y-2">
             ${list.length ? list.map(g => `
-              <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <p class="font-black">${escapeHtml(g.studentName)} <span class="text-slate-400">(${escapeHtml(getGradeDisplayName(g.grade))})</span></p>
-                  <p class="text-[11px] text-slate-500">${escapeHtml(g.lessonTitle)} • ${escapeHtml(g.date)}</p>
+                  <p class="font-black">${escapeHtml(g.studentName)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(g.grade))}</span></p>
+                  <p class="text-[11px] text-slate-500">${escapeHtml(g.lessonTitle)} • ${escapeHtml(g.date || '')}</p>
                 </div>
                 <div class="flex items-center gap-2">
-                  <span class="px-3 py-1 rounded-xl font-black ${g.percent >= 90 ? 'bg-emerald-100 text-emerald-700' : g.percent >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}">${g.score}/${g.total} (${g.percent}%)</span>
-                  ${g.percent >= 90 ? `<button type="button" onclick="openIssueCertificateModal('${escapeHtml(g.studentName)}','${escapeHtml(g.lessonTitle)}',${g.percent},'${escapeHtml(g.date)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">🎓</button>` : ''}
+                  <span class="px-3 py-1 rounded-xl font-black ${g.percent >= 90 ? 'bg-emerald-100 text-emerald-800' : g.percent >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}">${g.score}/${g.total} (${g.percent}%)</span>
+                  ${g.percent >= 90 ? `<button type="button" onclick="openIssueCertificateModal('${escapeHtml(g.studentName)}','${escapeHtml(g.lessonTitle)}',${g.percent},'${escapeHtml(g.date || '')}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">🎓</button>` : ''}
                 </div>
-              </div>`).join('') : `<div class="p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border text-xs font-bold text-slate-400">${t('لا توجد درجات مسجلة بعد.', 'No grades recorded yet.')}</div>`}
+              </div>`).join('') : `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لا توجد درجات مسجلة بعد.', 'No grades recorded yet.')}</p>`}
           </div>
         </div>`;
     }
@@ -3108,39 +3133,48 @@
     function renderAdminBrandingTab() {
       const b = state.branding || {};
       return `
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-          <div class="lg:col-span-2 p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-3">
-            <h3 class="text-sm font-black">🎨 ${t('إعدادات هوية الأكاديمية', 'Academy Branding')}</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="br-academy" value="${escapeHtml(b.academyName)}" placeholder="اسم الأكاديمية" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-              <input id="br-teacher" value="${escapeHtml(b.teacherName)}" placeholder="اسم المعلم" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-              <input id="br-title-ar" value="${escapeHtml(b.teacherTitleAr)}" placeholder="المسمى الوظيفي (عربي)" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800" />
-              <input id="br-title-en" dir="ltr" value="${escapeHtml(b.teacherTitleEn)}" placeholder="Title (English)" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800" />
-              <input id="br-wa" dir="ltr" value="${escapeHtml(b.whatsappPhone)}" placeholder="رقم واتساب الحجز (مثلاً 2010...)" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono" />
+        <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-black">🎨 ${t('إعدادات هوية الأكاديمية', 'Academy Branding & Settings')}</h3>
+            <div class="flex flex-wrap gap-1.5 font-black">
+              ${ui.role === 'admin' ? `<button type="button" onclick="openAdminAccountsModal()" class="px-3 py-2 rounded-xl bg-indigo-600 text-white">👑 ${t('حسابي والأدمن المساعدين', 'My Account & Admins')}</button>` : ''}
+              <button type="button" onclick="openCertDesignerModal()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate')}</button>
+              <button type="button" onclick="openFirebaseRulesModal()" class="px-3 py-2 rounded-xl bg-slate-800 text-white">🛡️ Firebase Rules</button>
+              <button type="button" onclick="downloadFullBackup()" class="px-3 py-2 rounded-xl bg-sky-600 text-white">💾 ${t('نسخة احتياطية JSON', 'Backup JSON')}</button>
+              <label class="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 cursor-pointer">
+                📂 ${t('استعادة JSON', 'Restore JSON')}
+                <input type="file" accept=".json,application/json" onchange="restoreFullBackup(this)" class="hidden" />
+              </label>
             </div>
-            <textarea id="br-bio-ar" rows="2" placeholder="نبذة تعريفية بالعربي" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(b.bioAr)}</textarea>
-            <textarea id="br-bio-en" dir="ltr" rows="2" placeholder="Bio in English" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(b.bioEn)}</textarea>
-            <div class="flex flex-wrap gap-2">
-              <label class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black cursor-pointer">🖼️ ${t('رفع الشعار', 'Upload Logo')}<input type="file" accept="image/*" onchange="uploadBrandingImage(this,'logoUrl')" class="hidden" /></label>
-              <label class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black cursor-pointer">👨‍🏫 ${t('رفع صورة المعلم', 'Upload Photo')}<input type="file" accept="image/*" onchange="uploadBrandingImage(this,'teacherPhotoUrl')" class="hidden" /></label>
-            </div>
-            <button type="button" onclick="saveBrandingSettings()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ الهوية ومزامنتها', 'Save & Sync Branding')}</button>
           </div>
 
-          <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-2.5">
-            <h3 class="text-sm font-black">⚙️ ${t('أدوات الإدارة والأمان', 'Admin & Security Tools')}</h3>
-            ${ui.role === 'admin' ? `<button type="button" onclick="openAdminAccountsModal()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 text-white font-black text-start">👑 ${t('حسابي والأدمن المساعدين', 'My Account & Sub-Admins')}</button>` : ''}
-            <button type="button" onclick="openCertDesignerModal()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 text-slate-950 font-black text-start">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate Designer')}</button>
-            <button type="button" onclick="openFirebaseRulesModal()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white font-black text-start">🛡️ ${t('إعدادات الأمان و Firebase Rules', 'Security & Firebase Rules')}</button>
-            <button type="button" onclick="downloadFullBackup()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-black text-start">💾 ${t('تحميل نسخة احتياطية JSON', 'Download JSON Backup')}</button>
-            <label class="block w-full py-2.5 px-4 rounded-xl bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 font-black cursor-pointer">📤 ${t('استعادة نسخة احتياطية JSON', 'Restore JSON Backup')}<input type="file" accept=".json" onchange="restoreFullBackup(this)" class="hidden" /></label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="br-academy" value="${escapeHtml(b.academyName || '')}" placeholder="${tAttr('اسم الأكاديمية', 'Academy Name')}" class="px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="br-teacher" value="${escapeHtml(b.teacherName || '')}" placeholder="${tAttr('اسم المعلم', 'Teacher Name')}" class="px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="br-title-ar" value="${escapeHtml(b.teacherTitleAr || '')}" placeholder="اللقب الوظيفي بالعربي" class="px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="br-title-en" dir="ltr" value="${escapeHtml(b.teacherTitleEn || '')}" placeholder="Teacher Title in English" class="px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <textarea id="br-bio-ar" rows="2" placeholder="نبذة عن المنصة بالعربي" class="p-3 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">${escapeHtml(b.bioAr || '')}</textarea>
+            <textarea id="br-bio-en" dir="ltr" rows="2" placeholder="Academy bio in English" class="p-3 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">${escapeHtml(b.bioEn || '')}</textarea>
+            <input id="br-wa" dir="ltr" value="${escapeHtml(b.whatsappPhone || '')}" placeholder="WhatsApp Number (e.g. 2010...)" class="px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black cursor-pointer">
+                🖼️ ${t('رفع شعار الأكاديمية', 'Upload Logo')}
+                <input type="file" accept="image/*" onchange="uploadBrandingImage(this,'logoUrl')" class="hidden" />
+              </label>
+              <label class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black cursor-pointer">
+                👨‍💻 ${t('رفع صورة المعلم', 'Upload Teacher Photo')}
+                <input type="file" accept="image/*" onchange="uploadBrandingImage(this,'teacherPhotoUrl')" class="hidden" />
+              </label>
+            </div>
           </div>
+
+          <button type="button" onclick="saveBrandingSettings()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ إعدادات الهوية والمزامنة', 'Save Branding & Sync')}</button>
         </div>`;
     }
 
     function renderAdminDashboard() {
-      if (!hasAdminPerm(ui.adminTab)) ui.adminTab = getFirstAllowedAdminTab();
       const allowedTabs = ADMIN_TABS.filter(tb => hasAdminPerm(tb.id));
+      if (!hasAdminPerm(ui.adminTab)) ui.adminTab = getFirstAllowedAdminTab();
 
       let tabContent = '';
       if (ui.adminTab === 'students') tabContent = renderAdminStudentsTab();
@@ -3148,7 +3182,7 @@
       else if (ui.adminTab === 'curriculum') tabContent = renderAdminCurriculumTab();
       else if (ui.adminTab === 'qbank') tabContent = renderAdminQBankTab();
       else if (ui.adminTab === 'grades') tabContent = renderAdminGradesTab();
-      else if (ui.adminTab === 'branding') tabContent = renderAdminBrandingTab();
+      else tabContent = renderAdminBrandingTab();
 
       return `
         <div class="min-h-screen flex flex-col">
@@ -3157,13 +3191,13 @@
               <div class="flex items-center gap-2.5">
                 ${renderLogoBadge('w-9 h-9')}
                 <div>
-                  <h1 class="text-xs sm:text-sm font-black">${escapeHtml(state.branding.academyName)}</h1>
-                  <span id="cloud-sync-badge" class="text-[10px] font-black">🔄</span>
+                  <h1 class="text-xs sm:text-sm font-black">${escapeHtml(state.branding.academyName || 'Mr Eslam Academy')}</h1>
+                  <span id="cloud-sync-badge" class="px-2 py-0.5 rounded-lg bg-slate-100 text-[10px] font-black">🔄 Syncing...</span>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="openStandaloneLabModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-black">💻 ${t('المعمل', 'Lab')}</button>
-                <button type="button" onclick="enterStudentPreview()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-black">👁️ ${t('معاينة كطالب', 'Preview')}</button>
+                <button type="button" onclick="openStandaloneLabModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black">💻 ${t('المعمل', 'Lab')}</button>
+                <button type="button" onclick="enterStudentPreview(ui.curriculumGrade)" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-black">👁️ ${t('معاينة كطالب', 'Preview')}</button>
                 <button type="button" onclick="pullStateFromCloud(false)" title="${tAttr('تحديث من السحابة', 'Pull Cloud')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">🔄</button>
                 <button type="button" onclick="pushStateToCloud()" title="${tAttr('رفع للسحابة', 'Push Cloud')}" class="px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-black">☁️</button>
                 ${renderLangAndThemeControls()}
@@ -3218,7 +3252,7 @@
       enterStudentPreview, exitStudentPreview, pullStateFromCloud, pushStateToCloud,
       openStandaloneLabModal, switchStandaloneLab, runPythonLabCode, runWebLabCode,
       saveLabDraft, resetLabStarter, saveExamAnswerDraft, submitExam, retryExam, stopExamTimer,
-      launchWhatsApp, setWaAppMode, sendStudentWhatsAppById, copyStudentWhatsAppById,
+      launchWhatsApp, setWaAppMode, setWaDesktopMode, sendStudentWhatsAppById, copyStudentWhatsAppById,
       copyTextToClipboard,
       generateStudents, handleStudentFileImport, toggleStudentArchived, toggleStudentDisabled,
       deleteStudent, openEditStudentModal, saveEditedStudent, openRenewStudentModal, exportStudentsExcel,
@@ -3228,7 +3262,7 @@
       openImportStandaloneQuestionsModal, processImportStandaloneQuestions,
       openQuestionEditorModal, saveQuestionFromModal, deleteQuestionFromBank,
       openGenerateExamModal, confirmGenerateExam, toggleStandaloneExamActive, deleteStandaloneExam,
-      openCertDesignerModal, refreshCertPreview, handleCertSignatureUpload, saveCertDesigner,
+      openCertDesignerModal, refreshCertPreview, handleCertSignatureUpload, removeCertSignature, saveCertDesigner,
       openIssueCertificateModal, downloadCanvasAsPng,
       openAdminAccountsModal, saveSuperAdminCreds, addSubAdmin, toggleSubAdmin, deleteSubAdmin,
       saveBrandingSettings, uploadBrandingImage, downloadFullBackup, restoreFullBackup, openFirebaseRulesModal,
