@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -63,7 +63,7 @@
     const DEFAULT_TAB_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" rx="14" fill="#f5f5f2"/><path d="M21 15 L6 30 Q4 32 6 34 L21 49 L21 41 L12 32 L21 23 Z" fill="#1b527c"/><path d="M43 15 L58 30 Q60 32 58 34 L43 49 L43 41 L52 32 L43 23 Z" fill="#1b527c"/><path d="M23 14 H41 V21 H30 V24 L23 32 Z" fill="#0d294d"/><rect x="30" y="29" width="10" height="6.5" fill="#0d294d"/><path d="M30 37 L23 45 V50 H41 V43 H30 Z" fill="#0d294d"/><path d="M23 34 L31 24 V30 L34 30 L23 43 Z" fill="#1b527c"/></svg>`;
     const DEFAULT_FAVICON_DATA_URL = 'data:image/svg+xml,' + encodeURIComponent(DEFAULT_TAB_LOGO_SVG.replace(' class="w-full h-full"', ''));
 
-    const GRADES = [
+    const DEFAULT_GRADES = [
       { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Primary 4' },
       { id: 'p5', ar: 'الصف الخامس الابتدائي', en: 'Primary 5' },
       { id: 'p6', ar: 'الصف السادس الابتدائي', en: 'Primary 6' },
@@ -72,6 +72,10 @@
       { id: 'm3', ar: 'الصف الثالث الإعدادي', en: 'Prep 3' },
       { id: 's1', ar: 'الصف الأول الثانوي', en: 'Sec 1' }
     ];
+
+    function getGradeLevels() {
+      return (Array.isArray(state.gradeLevels) && state.gradeLevels.length) ? state.gradeLevels : DEFAULT_GRADES;
+    }
 
     const ADMIN_TABS = [
       { id: 'students',   ar: '👥 الحسابات والطلاب', en: '👥 Students' },
@@ -109,7 +113,24 @@
           borderColor: '#059669',
           accentColor: '#d97706',
           bgColor: '#ffffff',
-          signatureUrl: ''
+          signatureUrl: '',
+          bgTemplateUrl: '',
+          customLineText: '',
+          showDefaultTexts: true,
+          showStudentName: true,
+          showExamScore: true,
+          showDate: true,
+          showTeacherName: true,
+          showSignature: true,
+          showCustomLine: false,
+          layout: {
+            studentName: { x: 500, y: 335, size: 46, color: '#0f172a' },
+            examScore:   { x: 500, y: 465, size: 28, color: '#d97706' },
+            date:        { x: 200, y: 600, size: 18, color: '#64748b' },
+            teacherName: { x: 780, y: 600, size: 18, color: '#64748b' },
+            signature:   { x: 780, y: 540, size: 190 },
+            customLine:  { x: 500, y: 520, size: 22, color: '#334155' }
+          }
         },
         adminAuth: {
           username: 'admin',
@@ -178,7 +199,10 @@
         ],
         standaloneExams: [],
         grades: [],
-        mistakes: {}
+        mistakes: {},
+        customPrompts: {},
+        gradeLevels: DEFAULT_GRADES.map(g => ({ ...g })),
+        groups: []
       };
     }
 
@@ -203,9 +227,11 @@
       studentSearch: '',
       studentGradeFilter: 'all',
       studentStatusFilter: 'all',
+      studentGroupFilter: 'all',
       selectedStudentIds: [],
       waSearch: '',
       waGradeFilter: 'all',
+      waGroupFilter: 'all',
       waMsgMode: 'login',
       waCustomText: 'السلام عليكم يا {name} 🌟\nتذكير هام من منصة Mr Eslam Academy بخصوص حصة اليوم.',
       waAppMode: 'business',
@@ -218,6 +244,7 @@
       qbankType: 'all',
       qbankDifficulty: 'all',
       qbankSearch: '',
+      selectedBankQuestionIds: [],
       gradesSearch: '',
       gradesFilterGrade: 'all',
       activeLessonId: null,
@@ -225,7 +252,8 @@
       lessonTab: 'notes',
       studentLessonSearch: '',
       examSubmitted: false,
-      examResult: null
+      examResult: null,
+      certEditorActiveEl: 'studentName'
     };
 
     // =========================================================================
@@ -242,6 +270,16 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function escapeJsAttr(str) {
+      return escapeHtml(
+        String(str ?? '')
+          .replace(/\\/g, '\\\\')
+          .replace(/'/g, "\\'")
+          .replace(/\r/g, '')
+          .replace(/\n/g, '\\n')
+      );
     }
 
     function t(ar, en) {
@@ -268,7 +306,7 @@
     }
 
     function getGradeDisplayName(gradeId) {
-      const g = GRADES.find(x => x.id === gradeId);
+      const g = getGradeLevels().find(x => x.id === gradeId);
       return g ? tPlain(g.ar, g.en) : (gradeId || '');
     }
 
@@ -279,6 +317,26 @@
         .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ـ/g, '')
         .replace(/[.,?!؟،؛:"'()\[\]{}\-_\/\\]/g, ' ')
         .replace(/\s+/g, ' ').trim();
+    }
+
+    function getQuestionType(q) {
+      const raw = String(q?.type || 'MCQ').trim().toUpperCase();
+      if (raw === 'ESSAY') return 'ESSAY';
+      if (raw === 'TF' || raw === 'TRUE_FALSE' || raw === 'T/F' || raw === 'TRUE/FALSE' || raw === 'BOOLEAN') return 'TF';
+      return 'MCQ';
+    }
+
+    function normalizeTfAnswer(val) {
+      const s = normalizeArabicText(val);
+      if (['b', 'false', 'f', '0', 'no', 'خطا', 'غلط', 'لا'].includes(s)) return 'B';
+      return 'A';
+    }
+
+    function getQuestionTypeLabel(q) {
+      const type = typeof q === 'string' ? getQuestionType({ type: q }) : getQuestionType(q);
+      if (type === 'TF') return tPlain('صح وخطأ (TF)', 'True / False');
+      if (type === 'ESSAY') return tPlain('مقالي (ESSAY)', 'Essay');
+      return tPlain('اختيارات (MCQ)', 'MCQ');
     }
 
     function toIntlWhatsAppPhone(raw) {
@@ -485,7 +543,10 @@
         standaloneQuestions: Array.isArray(incoming.standaloneQuestions) ? incoming.standaloneQuestions : def.standaloneQuestions,
         standaloneExams: Array.isArray(incoming.standaloneExams) ? incoming.standaloneExams : [],
         grades: Array.isArray(incoming.grades) ? incoming.grades : [],
-        mistakes: (incoming.mistakes && typeof incoming.mistakes === 'object') ? incoming.mistakes : {}
+        mistakes: (incoming.mistakes && typeof incoming.mistakes === 'object') ? incoming.mistakes : {},
+        customPrompts: (incoming.customPrompts && typeof incoming.customPrompts === 'object') ? incoming.customPrompts : {},
+        gradeLevels: (Array.isArray(incoming.gradeLevels) && incoming.gradeLevels.length) ? incoming.gradeLevels : def.gradeLevels,
+        groups: Array.isArray(incoming.groups) ? incoming.groups : []
       };
     }
 
@@ -595,7 +656,7 @@
         return {
           id: '__preview__',
           name: tPlain('معاينة طالب تجريبي', 'Preview Student'),
-          grade: ui.previewGrade || 'm1',
+          grade: ui.previewGrade || (getGradeLevels()[0]?.id || 'm1'),
           isPreview: true
         };
       }
@@ -679,7 +740,7 @@
     }
 
     function enterStudentPreview(gradeId) {
-      ui.previewGrade = gradeId || ui.curriculumGrade || 'm1';
+      ui.previewGrade = gradeId || ui.curriculumGrade || (getGradeLevels()[0]?.id || 'm1');
       ui.role = 'student';
       ui.studentId = '__preview__';
       ui.activeLessonId = null;
@@ -934,8 +995,9 @@
       qs.forEach(q => {
         const domEssayEl = document.getElementById(`essay-input-${q.id}`);
         const userAns = String(domEssayEl ? domEssayEl.value : (draft[q.id] ?? '')).trim();
+        const qType = getQuestionType(q);
         let isCorrect = false;
-        if (String(q.type || 'MCQ').toUpperCase() === 'ESSAY') {
+        if (qType === 'ESSAY') {
           const norm = normalizeArabicText(userAns);
           const normCorrectAr = normalizeArabicText(q.correctAnswer || '');
           const normCorrectEn = normalizeArabicText(q.correctAnswerEn || '');
@@ -953,6 +1015,8 @@
               isCorrect = norm.length >= 3;
             }
           }
+        } else if (qType === 'TF') {
+          isCorrect = !!userAns && normalizeTfAnswer(userAns) === normalizeTfAnswer(q.correctAnswer || 'A');
         } else {
           isCorrect = userAns.toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
         }
@@ -1096,8 +1160,53 @@
       const st = (state.students || []).find(s => s.id === studentId);
       if (!st) return;
       const phone = target === 'parent' ? (st.parentPhone || st.phone || '') : (st.phone || st.parentPhone || '');
+      if (!toIntlWhatsAppPhone(phone)) return showToast(tPlain('رقم الهاتف غير صالح!', 'Invalid phone number!'), 'error');
+      st.waSent = true;
+      st.waSentAt = Date.now();
+      saveState();
+      renderApp();
       const msg = mode === 'parent' ? buildParentReportMessage(st) : mode === 'custom' ? buildCustomStudentMessage(st) : buildStudentLoginMessage(st);
       launchWhatsApp(phone, msg);
+    }
+
+    function toggleStudentWaSent(studentId) {
+      const st = (state.students || []).find(s => s.id === studentId);
+      if (!st) return;
+      st.waSent = !st.waSent;
+      st.waSentAt = st.waSent ? Date.now() : 0;
+      saveState();
+      renderApp();
+    }
+
+    function getFilteredWhatsAppStudents() {
+      const q = (ui.waSearch || '').trim().toLowerCase();
+      return (state.students || []).filter(st => {
+        if (st.archived) return false;
+        if (ui.waGradeFilter !== 'all' && st.grade !== ui.waGradeFilter) return false;
+        if (ui.waGroupFilter === 'none' && st.groupId) return false;
+        if (ui.waGroupFilter !== 'all' && ui.waGroupFilter !== 'none' && (st.groupId || '') !== ui.waGroupFilter) return false;
+        if (q && !(st.name || '').toLowerCase().includes(q) && !(st.phone || '').includes(q) && !(st.parentPhone || '').includes(q) && !(st.username || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function resetWaSentForCurrentFilter() {
+      const list = getFilteredWhatsAppStudents();
+      if (!list.length) return showToast(tPlain('لا يوجد طلاب في القائمة الحالية', 'No students in current list'), 'warning');
+      const groupLabel = ui.waGroupFilter === 'all'
+        ? tPlain('جميع الطلاب الظاهرين حالياً', 'all currently visible students')
+        : ui.waGroupFilter === 'none'
+          ? tPlain('الطلاب بدون مجموعة', 'ungrouped students')
+          : getGroupNameById(ui.waGroupFilter);
+      openConfirmModal(
+        tPlain(`تصفير علامات (✅ تم الإرسال) لـ ${list.length} طالب (${groupLabel}) لبدء إرسال رسالة جديدة؟`, `Reset (✅ Sent) markers for ${list.length} students (${groupLabel})?`),
+        () => {
+          list.forEach(st => { st.waSent = false; st.waSentAt = 0; });
+          saveState();
+          showToast(tPlain('تم تصفير علامات الإرسال بنجاح ↺', 'Sent markers reset ↺'), 'success');
+          renderApp();
+        }
+      );
     }
 
     function copyStudentWhatsAppById(studentId, mode = 'login') {
@@ -1108,8 +1217,120 @@
     }
 
     // =========================================================================
-    // 9. STUDENTS MANAGEMENT, ARCHIVING & SINGLE-FILE IMPORT
+    // 9. STUDENTS MANAGEMENT, GROUPS, ARCHIVING & SINGLE-FILE IMPORT
     // =========================================================================
+    function getGroupNameById(groupId) {
+      if (!groupId) return '';
+      const g = (state.groups || []).find(x => x.id === groupId);
+      return g ? g.name : '';
+    }
+
+    function getGroupStudentCount(groupId) {
+      return (state.students || []).filter(s => !s.archived && (s.groupId || '') === (groupId || '')).length;
+    }
+
+    function openGroupsManagerModal() {
+      const groups = state.groups || [];
+      const gradeLevels = getGradeLevels();
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">🗂️ ${t('إدارة مجموعات الطلاب', 'Manage Student Groups')} (${groups.length})</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-4 text-xs">
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-2.5">
+            <h4 class="font-black text-emerald-700 dark:text-emerald-400">➕ ${t('إنشاء مجموعة جديدة', 'Create New Group')}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="grp-new-name" placeholder="${tAttr('اسم المجموعة (مثلاً: السبت والأربعاء — أولى إعدادي)', 'Group Name')}" class="sm:col-span-2 px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+              <select id="grp-new-grade" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold">
+                <option value="">${tAttr('كل المراحل / عام', 'Any Grade')}</option>
+                ${gradeLevels.map(g => `<option value="${g.id}">${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              </select>
+            </div>
+            <button type="button" onclick="addStudentGroup()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">➕ ${t('إضافة المجموعة + السحابة', 'Add Group & Sync')}</button>
+          </div>
+
+          <div class="space-y-2">
+            ${groups.length ? groups.map(grp => {
+              const cnt = getGroupStudentCount(grp.id);
+              return `
+                <div class="p-3 rounded-2xl border space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-black text-[11px]">👥 ${cnt} ${t('طالب نشط', 'active students')}</span>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="updateStudentGroup('${escapeHtml(grp.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black">💾 ${t('حفظ', 'Save')}</button>
+                      <button type="button" onclick="deleteStudentGroup('${escapeHtml(grp.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-black">🗑️</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input id="grp-name-${escapeHtml(grp.id)}" value="${escapeHtml(grp.name)}" class="sm:col-span-2 px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+                    <select id="grp-grade-${escapeHtml(grp.id)}" class="px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                      <option value="">${tAttr('كل المراحل / عام', 'Any Grade')}</option>
+                      ${gradeLevels.map(g => `<option value="${g.id}" ${grp.grade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>`;
+            }).join('') : `<p class="p-6 text-center text-slate-400 font-bold">${t('لم يتم إنشاء أي مجموعات بعد — أنشئ أول مجموعة فوق!', 'No groups created yet.')}</p>`}
+          </div>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function addStudentGroup() {
+      const name = (document.getElementById('grp-new-name')?.value || '').trim();
+      const grade = document.getElementById('grp-new-grade')?.value || '';
+      if (!name) return showToast(tPlain('اكتب اسم المجموعة أولاً', 'Enter group name first'), 'warning');
+      if (!Array.isArray(state.groups)) state.groups = [];
+      state.groups.unshift({ id: uid('grp'), name, grade, createdAt: Date.now() });
+      saveState();
+      showToast(tPlain('تم إنشاء المجموعة ومزامنتها ☁️', 'Group created & synced ☁️'), 'success');
+      renderApp();
+      openGroupsManagerModal();
+    }
+
+    function updateStudentGroup(groupId) {
+      const grp = (state.groups || []).find(g => g.id === groupId);
+      if (!grp) return;
+      const name = (document.getElementById(`grp-name-${groupId}`)?.value || '').trim();
+      const grade = document.getElementById(`grp-grade-${groupId}`)?.value || '';
+      if (!name) return showToast(tPlain('لا يمكن ترك اسم المجموعة فارغاً', 'Group name cannot be empty'), 'warning');
+      grp.name = name;
+      grp.grade = grade;
+      saveState();
+      showToast(tPlain('تم تحديث بيانات المجموعة ☁️', 'Group updated ☁️'), 'success');
+      renderApp();
+      openGroupsManagerModal();
+    }
+
+    function deleteStudentGroup(groupId) {
+      const grp = (state.groups || []).find(g => g.id === groupId);
+      if (!grp) return;
+      const cnt = (state.students || []).filter(s => s.groupId === groupId).length;
+      const msg = cnt > 0
+        ? tPlain(`حذف مجموعة "${grp.name}"؟ (لن يتم حذف الـ ${cnt} طالب، بل سيتم نقلهم إلى "بدون مجموعة")`, `Delete group "${grp.name}"? (${cnt} students will be moved to Ungrouped)`)
+        : tPlain(`حذف مجموعة "${grp.name}"؟`, `Delete group "${grp.name}"?`);
+      openConfirmModal(msg, () => {
+        state.groups = (state.groups || []).filter(g => g.id !== groupId);
+        (state.students || []).forEach(s => { if (s.groupId === groupId) s.groupId = ''; });
+        if (ui.studentGroupFilter === groupId) ui.studentGroupFilter = 'all';
+        if (ui.waGroupFilter === groupId) ui.waGroupFilter = 'all';
+        saveState();
+        showToast(tPlain('تم حذف المجموعة بنجاح', 'Group deleted'), 'info');
+        renderApp();
+        openGroupsManagerModal();
+      });
+    }
+
+    function moveStudentToGroup(studentId, newGroupId) {
+      const st = (state.students || []).find(s => s.id === studentId);
+      if (!st) return;
+      st.groupId = newGroupId || '';
+      saveState();
+      const gName = getGroupNameById(st.groupId) || tPlain('بدون مجموعة', 'Ungrouped');
+      showToast(tPlain(`تم نقل ${st.name} إلى: ${gName} 🗂️`, `Moved ${st.name} to: ${gName} 🗂️`), 'success');
+      renderApp();
+    }
+
     function randomPassword(len = 6) {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
       let s = '';
@@ -1119,6 +1340,7 @@
 
     function generateStudents() {
       const grade = document.getElementById('gen-grade')?.value || 'm1';
+      const groupId = document.getElementById('gen-group')?.value || '';
       const prefix = (document.getElementById('gen-prefix')?.value || 'ict').trim() || 'ict';
       const days = Math.max(0, parseInt(document.getElementById('gen-days')?.value || '30', 10) || 0);
       const countIn = Math.min(200, Math.max(0, parseInt(document.getElementById('gen-count')?.value || '0', 10) || 0));
@@ -1142,6 +1364,7 @@
           id: uid('st'),
           name,
           grade,
+          groupId,
           username,
           password: randomPassword(6),
           phone: phonesRaw[i] || '',
@@ -1149,6 +1372,8 @@
           expiresAt,
           disabled: false,
           archived: false,
+          waSent: false,
+          waSentAt: 0,
           createdAt: Date.now()
         });
         created++;
@@ -1256,9 +1481,15 @@
         </div>
         <div class="p-4 space-y-3 text-xs">
           <input id="es-name" value="${escapeHtml(st.name)}" placeholder="${tAttr('الاسم', 'Name')}" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-          <select id="es-grade" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-            ${GRADES.map(g => `<option value="${g.id}" ${st.grade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
-          </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="es-grade" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              ${getGradeLevels().map(g => `<option value="${g.id}" ${st.grade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+            </select>
+            <select id="es-group" class="w-full px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <option value="">🗂️ ${tAttr('بدون مجموعة', 'No Group')}</option>
+              ${(state.groups || []).map(grp => `<option value="${grp.id}" ${(st.groupId || '') === grp.id ? 'selected' : ''}>${escapeHtml(grp.name)}</option>`).join('')}
+            </select>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <input id="es-user" dir="ltr" value="${escapeHtml(st.username)}" placeholder="Username" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
             <input id="es-pass" dir="ltr" value="${escapeHtml(st.password)}" placeholder="Password" class="px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
@@ -1277,6 +1508,7 @@
       if (!st) return;
       st.name = (document.getElementById('es-name')?.value || '').trim() || st.name;
       st.grade = document.getElementById('es-grade')?.value || st.grade;
+      st.groupId = document.getElementById('es-group')?.value || '';
       st.username = (document.getElementById('es-user')?.value || '').trim() || st.username;
       st.password = (document.getElementById('es-pass')?.value || '').trim() || st.password;
       st.phone = (document.getElementById('es-phone')?.value || '').trim();
@@ -1311,6 +1543,7 @@
       const rows = (state.students || []).map(st => ({
         'الاسم': st.name,
         'المرحلة': getGradeDisplayName(st.grade),
+        'المجموعة': getGroupNameById(st.groupId) || 'بدون مجموعة',
         'اسم المستخدم': st.username,
         'كلمة المرور': st.password,
         'رقم الطالب': st.phone || '',
@@ -1326,24 +1559,112 @@
     // =========================================================================
     // 10. CURRICULUM FACTORY, BILINGUAL PROMPTS & JSON IMPORT
     // =========================================================================
+    const PROMPT_BASE_RULES = `التزم بإخراج JSON صحيح نحوياً 100% فقط بدون أي كلام خارجه، وباللغتين العربية والإنجليزية بنسبة 100% (content + contentEn + flashcards + flashcardsEn + questionAr/En + options/optionsEn + explanationAr/En) حتى يعمل تبديل اللغة (عربي / EN / ع+EN) داخل منصة Mr Eslam Academy.`;
+
+    function getDefaultPromptTemplate(type) {
+      if (type === 'book') {
+        return `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nأخرج الكتاب/المنهج كاملاً بهذا الهيكل:\n{"grade":"{gradeCode}","units":[{"titleAr":"الوحدة الأولى: ...","titleEn":"Unit 1: ...","lessons":[{"titleAr":"الدرس الأول: ...","titleEn":"Lesson 1: ...","videoUrl":"","examDurationMinutes":15,"labType":"Python 3","certified":false,"content":"### بطاقة 1\\nشرح عربي...","contentEn":"### Card 1\\nEnglish explanation...","flashcards":"Term : التعريف بالعربي","flashcardsEn":"Term : English definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}]}]}`;
+      }
+      if (type === 'lesson') {
+        return `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nأخرج درساً واحداً شاملاً بكل جزئياته (بدون تقييد بعدد البطاقات أو الأسئلة) بهذا الهيكل:\n{"grade":"{gradeCode}","unitTitleAr":"اسم الوحدة","unitTitleEn":"Unit Title","lesson":{"titleAr":"...","titleEn":"...","videoUrl":"","examDurationMinutes":15,"labType":"Python 3","certified":false,"content":"### بطاقة 1\\n...","contentEn":"### Card 1\\n...","flashcards":"Term : تعريف","flashcardsEn":"Term : definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"easy","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}}`;
+      }
+      if (type === 'questions') {
+        return `أنت خبير التقييم ثنائي اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nأخرج أسئلة شاملة (اختيار من متعدد + صح وخطأ + مقالي) جاهزة للاستيراد في بنك الأسئلة المنفصل بهذا الهيكل:\n{"questions":[{"grade":"{gradeCode}","category":"بنك أسئلة","type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}`;
+      }
+      return `أنت خبير الامتحانات المعتمدة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nالتزم بتوزيع الصعوبة بدقة: 20% easy + 20% medium + 20% above_medium + 40% hard.\nأخرج الامتحان بهذا الهيكل:\n{"questions":[{"grade":"{gradeCode}","category":"امتحان معتمد","type":"MCQ","difficulty":"hard","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}`;
+    }
+
+    function getPromptTemplate(type) {
+      const saved = state.customPrompts && state.customPrompts[type];
+      return (typeof saved === 'string' && saved.trim()) ? saved : getDefaultPromptTemplate(type);
+    }
+
+    function renderPromptWithVariables(template, gradeCode) {
+      const code = gradeCode || ui.curriculumGrade || 'm1';
+      const gradeName = getGradeDisplayName(code);
+      return String(template || '')
+        .replace(/\{gradeName\}/g, gradeName)
+        .replace(/\{gradeCode\}/g, code)
+        .replace(/\{baseRules\}/g, PROMPT_BASE_RULES);
+    }
+
     function copySelectedPreparationPrompt() {
       const gradeCode = ui.curriculumGrade || 'm1';
-      const gradeName = getGradeDisplayName(gradeCode);
       const type = ui.selectedPromptType || 'book';
-
-      const baseRules = `التزم بإخراج JSON صحيح نحوياً 100% فقط بدون أي كلام خارجه، وباللغتين العربية والإنجليزية بنسبة 100% (content + contentEn + flashcards + flashcardsEn + questionAr/En + options/optionsEn + explanationAr/En) حتى يعمل تبديل اللغة (عربي / EN / ع+EN) داخل منصة Mr Eslam Academy.`;
-
-      let promptText = '';
-      if (type === 'book') {
-        promptText = `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: ${gradeName} (كود: ${gradeCode}).\n${baseRules}\nأخرج الكتاب/المنهج كاملاً بهذا الهيكل:\n{"grade":"${gradeCode}","units":[{"titleAr":"الوحدة الأولى: ...","titleEn":"Unit 1: ...","lessons":[{"titleAr":"الدرس الأول: ...","titleEn":"Lesson 1: ...","videoUrl":"","examDurationMinutes":15,"labType":"Python 3","certified":false,"content":"### بطاقة 1\\nشرح عربي...","contentEn":"### Card 1\\nEnglish explanation...","flashcards":"Term : التعريف بالعربي","flashcardsEn":"Term : English definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}]}]}`;
-      } else if (type === 'lesson') {
-        promptText = `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: ${gradeName} (كود: ${gradeCode}).\n${baseRules}\nأخرج درساً واحداً شاملاً بكل جزئياته (بدون تقييد بعدد البطاقات أو الأسئلة) بهذا الهيكل:\n{"grade":"${gradeCode}","unitTitleAr":"اسم الوحدة","unitTitleEn":"Unit Title","lesson":{"titleAr":"...","titleEn":"...","videoUrl":"","examDurationMinutes":15,"labType":"Python 3","certified":false,"content":"### بطاقة 1\\n...","contentEn":"### Card 1\\n...","flashcards":"Term : تعريف","flashcardsEn":"Term : definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"easy","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}}`;
-      } else if (type === 'questions') {
-        promptText = `أنت خبير التقييم ثنائي اللغة لمنصة Mr Eslam Academy.\nالمرحلة: ${gradeName} (كود: ${gradeCode}).\n${baseRules}\nأخرج أسئلة شاملة (اختيار من متعدد + صح وخطأ + مقالي) جاهزة للاستيراد في بنك الأسئلة المنفصل بهذا الهيكل:\n{"questions":[{"grade":"${gradeCode}","category":"بنك أسئلة","type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}`;
-      } else {
-        promptText = `أنت خبير الامتحانات المعتمدة لمنصة Mr Eslam Academy.\nالمرحلة: ${gradeName} (كود: ${gradeCode}).\n${baseRules}\nالتزم بتوزيع الصعوبة بدقة: 20% easy + 20% medium + 20% above_medium + 40% hard.\nأخرج الامتحان بهذا الهيكل:\n{"questions":[{"grade":"${gradeCode}","category":"امتحان معتمد","type":"MCQ","difficulty":"hard","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}`;
-      }
+      const promptText = renderPromptWithVariables(getPromptTemplate(type), gradeCode);
       copyTextToClipboard(promptText, false);
+    }
+
+    function openPromptEditorModal(promptType) {
+      const type = promptType || ui.selectedPromptType || 'book';
+      ui.selectedPromptType = type;
+      const currentTemplate = getPromptTemplate(type);
+      const isCustomized = !!(state.customPrompts && state.customPrompts[type] && state.customPrompts[type].trim());
+
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">✏️ ${t('تعديل برومبت التحضير وحفظه على السحابة', 'Edit Preparation Prompt (Cloud Synced)')}</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <select id="pe-type" onchange="openPromptEditorModal(this.value)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-black">
+              <option value="book" ${type === 'book' ? 'selected' : ''}>📚 ${tAttr('الكتاب كامل', 'Full Book')}</option>
+              <option value="lesson" ${type === 'lesson' ? 'selected' : ''}>📘 ${tAttr('درس واحد شامل', 'Single Lesson')}</option>
+              <option value="questions" ${type === 'questions' ? 'selected' : ''}>❓ ${tAttr('أسئلة فقط', 'Questions Only')}</option>
+              <option value="exam" ${type === 'exam' ? 'selected' : ''}>🏆 ${tAttr('امتحان معتمد 20/20/20/40', 'Certified Exam')}</option>
+            </select>
+            <span class="px-2.5 py-1 rounded-xl text-[11px] font-black ${isCustomized ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+              ${isCustomized ? '✨ ' + t('برومبت مخصص', 'Customized') : '📌 ' + t('الافتراضي', 'Default')}
+            </span>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-sky-900 dark:text-sky-200 space-y-1">
+            <p>💡 ${t('المتغيرات التلقائية (تتغير أوتوماتيكياً حسب المرحلة المختارة):', 'Dynamic variables (auto-replaced by selected grade):')}</p>
+            <div class="flex flex-wrap gap-1.5 font-mono" dir="ltr">
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{gradeName}</span>
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{gradeCode}</span>
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{baseRules}</span>
+            </div>
+          </div>
+
+          <textarea id="pe-text" rows="12" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 font-bold leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500">${escapeHtml(currentTemplate)}</textarea>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="saveCustomPrompt()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ البرومبت + السحابة', 'Save & Sync Prompt')}</button>
+            <button type="button" onclick="copyPromptFromEditor()" class="py-2.5 px-4 rounded-xl bg-slate-900 text-white font-black">📋 ${t('نسخ الآن', 'Copy Now')}</button>
+            <button type="button" onclick="resetCustomPrompt()" class="py-2.5 px-4 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-black">↺ ${t('استعادة الافتراضي', 'Reset Default')}</button>
+          </div>
+        </div>
+      `, 'max-w-3xl');
+    }
+
+    function saveCustomPrompt() {
+      const type = document.getElementById('pe-type')?.value || ui.selectedPromptType || 'book';
+      const val = (document.getElementById('pe-text')?.value || '').trim();
+      if (!val) return showToast(tPlain('لا يمكن حفظ برومبت فارغ', 'Prompt cannot be empty'), 'warning');
+      if (!state.customPrompts || typeof state.customPrompts !== 'object') state.customPrompts = {};
+      state.customPrompts[type] = val;
+      ui.selectedPromptType = type;
+      saveState();
+      showToast(tPlain('تم حفظ البرومبت ومزامنته على السحابة ☁️', 'Prompt saved & synced to cloud ☁️'), 'success');
+      openPromptEditorModal(type);
+    }
+
+    function copyPromptFromEditor() {
+      const val = document.getElementById('pe-text')?.value || '';
+      const rendered = renderPromptWithVariables(val, ui.curriculumGrade || 'm1');
+      copyTextToClipboard(rendered, false);
+    }
+
+    function resetCustomPrompt() {
+      const type = document.getElementById('pe-type')?.value || ui.selectedPromptType || 'book';
+      if (state.customPrompts && typeof state.customPrompts === 'object') {
+        delete state.customPrompts[type];
+      }
+      saveState();
+      showToast(tPlain('تمت استعادة البرومبت الافتراضي ↺', 'Default prompt restored ↺'), 'info');
+      openPromptEditorModal(type);
     }
 
     function openImportJsonModal() {
@@ -1376,28 +1697,36 @@
 
     function normalizeQuestionsArray(arr) {
       if (!Array.isArray(arr)) return [];
-      return arr.map(q => ({
-        id: q.id || uid('q'),
-        type: String(q.type || 'MCQ').toUpperCase(),
-        difficulty: q.difficulty || 'medium',
-        questionAr: q.questionAr || q.question || '',
-        questionEn: q.questionEn || q.questionAr || '',
-        options: Array.isArray(q.options) ? q.options : ['', '', '', ''],
-        optionsEn: Array.isArray(q.optionsEn) ? q.optionsEn : (Array.isArray(q.options) ? q.options : ['', '', '', '']),
-        correctAnswer: q.correctAnswer || 'A',
-        keywords: q.keywords || '',
-        explanationAr: q.explanationAr || '',
-        explanationEn: q.explanationEn || ''
-      }));
+      return arr.map(q => {
+        const type = getQuestionType(q);
+        const isTf = type === 'TF';
+        const defaultOptsAr = isTf ? ['صح', 'خطأ'] : ['', '', '', ''];
+        const defaultOptsEn = isTf ? ['True', 'False'] : ['', '', '', ''];
+        const optsAr = Array.isArray(q.options) && q.options.some(Boolean) ? q.options : defaultOptsAr;
+        const optsEn = Array.isArray(q.optionsEn) && q.optionsEn.some(Boolean) ? q.optionsEn : (isTf ? defaultOptsEn : optsAr);
+        return {
+          id: q.id || uid('q'),
+          type,
+          difficulty: q.difficulty || 'medium',
+          questionAr: q.questionAr || q.question || '',
+          questionEn: q.questionEn || q.questionAr || '',
+          options: optsAr,
+          optionsEn: optsEn,
+          correctAnswer: isTf ? normalizeTfAnswer(q.correctAnswer || 'A') : (q.correctAnswer || 'A'),
+          keywords: q.keywords || '',
+          explanationAr: q.explanationAr || '',
+          explanationEn: q.explanationEn || ''
+        };
+      });
     }
 
     function processImportedJson() {
       let raw = (document.getElementById('imp-curr-json')?.value || '').trim();
-      raw = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+      raw = raw.replace(/^\x60{3}json\s*/i, '').replace(/^\x60{3}\s*/i, '').replace(/\x60{3}$/i, '').trim();
       if (!raw) return showToast(tPlain('الصق كود JSON أولاً', 'Paste JSON first'), 'warning');
       try {
         const data = JSON.parse(raw);
-        const grade = data.grade || ui.curriculumGrade || 'm1';
+        const grade = data.grade || ui.curriculumGrade || (getGradeLevels()[0]?.id || 'm1');
         let addedLessons = 0;
 
         if (Array.isArray(data.units)) {
@@ -1601,12 +1930,13 @@
         <div class="p-4 overflow-y-auto space-y-3 text-xs">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             <select id="sq-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              ${GRADES.map(g => `<option value="${g.id}" ${(existing?.grade || ui.curriculumGrade) === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              ${getGradeLevels().map(g => `<option value="${g.id}" ${(existing?.grade || ui.curriculumGrade) === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
             </select>
             <input id="sq-cat" value="${escapeHtml(existing?.category || 'مراجعة عامة')}" placeholder="${tAttr('تصنيف / موضوع', 'Category / Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             <select id="sq-type" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              <option value="MCQ" ${(!existing || existing.type === 'MCQ') ? 'selected' : ''}>MCQ</option>
-              <option value="ESSAY" ${(existing && existing.type === 'ESSAY') ? 'selected' : ''}>ESSAY</option>
+              <option value="MCQ" ${(!existing || getQuestionType(existing) === 'MCQ') ? 'selected' : ''}>اختيارات (MCQ)</option>
+              <option value="TF" ${(existing && getQuestionType(existing) === 'TF') ? 'selected' : ''}>صح وخطأ (TF)</option>
+              <option value="ESSAY" ${(existing && getQuestionType(existing) === 'ESSAY') ? 'selected' : ''}>مقالي (ESSAY)</option>
             </select>
             <select id="sq-diff" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               <option value="easy" ${existing?.difficulty === 'easy' ? 'selected' : ''}>سهل (Easy)</option>
@@ -1622,7 +1952,7 @@
             ${[0,1,2,3].map(i => `<input id="sq-opt-en-${i}" dir="ltr" value="${escapeHtml(existing?.optionsEn?.[i] || '')}" placeholder="Option ${['A','B','C','D'][i]} (EN)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />`).join('')}
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="sq-ans" value="${escapeHtml(existing?.correctAnswer || 'A')}" placeholder="الإجابة الصحيحة (A/B/C/D أو النص المقالي)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="sq-ans" value="${escapeHtml(existing?.correctAnswer || 'A')}" placeholder="الإجابة الصحيحة (A/B/C/D أو صح/خطأ أو المقالي)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             <input id="sq-kw" value="${escapeHtml(existing?.keywords || '')}" placeholder="كلمات مفتاحية للمقالي (مفصولة بفاصلة)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1636,17 +1966,21 @@
 
     function saveStandaloneQuestion(qId) {
       if (!Array.isArray(state.standaloneQuestions)) state.standaloneQuestions = [];
+      const type = getQuestionType({ type: document.getElementById('sq-type').value });
+      const rawOptsAr = [0,1,2,3].map(i => (document.getElementById(`sq-opt-ar-${i}`).value || '').trim());
+      const rawOptsEn = [0,1,2,3].map(i => (document.getElementById(`sq-opt-en-${i}`).value || '').trim());
+      const rawAns = (document.getElementById('sq-ans').value || 'A').trim();
       const qObj = {
         id: qId || uid('sq'),
         grade: document.getElementById('sq-grade').value,
         category: (document.getElementById('sq-cat').value || '').trim() || 'مراجعة عامة',
-        type: document.getElementById('sq-type').value,
+        type,
         difficulty: document.getElementById('sq-diff').value,
         questionAr: (document.getElementById('sq-qar').value || '').trim(),
         questionEn: (document.getElementById('sq-qen').value || '').trim(),
-        options: [0,1,2,3].map(i => (document.getElementById(`sq-opt-ar-${i}`).value || '').trim()),
-        optionsEn: [0,1,2,3].map(i => (document.getElementById(`sq-opt-en-${i}`).value || '').trim()),
-        correctAnswer: (document.getElementById('sq-ans').value || 'A').trim(),
+        options: type === 'TF' ? [rawOptsAr[0] || 'صح', rawOptsAr[1] || 'خطأ'] : rawOptsAr,
+        optionsEn: type === 'TF' ? [rawOptsEn[0] || 'True', rawOptsEn[1] || 'False'] : rawOptsEn,
+        correctAnswer: type === 'TF' ? normalizeTfAnswer(rawAns) : rawAns,
         keywords: (document.getElementById('sq-kw').value || '').trim(),
         explanationAr: (document.getElementById('sq-exp-ar').value || '').trim(),
         explanationEn: (document.getElementById('sq-exp-en').value || '').trim(),
@@ -1684,7 +2018,7 @@
         <div class="p-4 space-y-3 text-xs overflow-y-auto">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select id="imp-sq-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              ${getGradeLevels().map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
             </select>
             <input id="imp-sq-cat" value="بنك مستورد" placeholder="${tAttr('تصنيف المجموعة', 'Category Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           </div>
@@ -1696,7 +2030,7 @@
 
     function processImportStandaloneQuestions() {
       let rawText = (document.getElementById('imp-sq-json')?.value || '').trim();
-      rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+      rawText = rawText.replace(/^\x60{3}json\s*/i, '').replace(/^\x60{3}\s*/i, '').replace(/\x60{3}$/i, '').trim();
       if (!rawText) return showToast(tPlain('الصق نص JSON أولاً', 'Paste JSON first'), 'warning');
       try {
         const parsed = JSON.parse(rawText);
@@ -1740,8 +2074,9 @@
               ${state.lessons.map(l => `<option value="${l.id}" ${l.id === les.id ? 'selected' : ''}>${escapeHtml(getGradeDisplayName(l.grade))} — ${escapeHtml(l.titleAr)}</option>`).join('')}
             </select>
             <select id="qe-type" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              <option value="MCQ" ${(!existing || existing.type === 'MCQ') ? 'selected' : ''}>MCQ</option>
-              <option value="ESSAY" ${(existing && existing.type === 'ESSAY') ? 'selected' : ''}>ESSAY</option>
+              <option value="MCQ" ${(!existing || getQuestionType(existing) === 'MCQ') ? 'selected' : ''}>اختيارات (MCQ)</option>
+              <option value="TF" ${(existing && getQuestionType(existing) === 'TF') ? 'selected' : ''}>صح وخطأ (TF)</option>
+              <option value="ESSAY" ${(existing && getQuestionType(existing) === 'ESSAY') ? 'selected' : ''}>مقالي (ESSAY)</option>
             </select>
             <select id="qe-diff" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               <option value="easy" ${existing?.difficulty === 'easy' ? 'selected' : ''}>Easy</option>
@@ -1775,15 +2110,19 @@
       if (!targetLes) return;
       if (!Array.isArray(targetLes.questions)) targetLes.questions = [];
 
+      const type = getQuestionType({ type: document.getElementById('qe-type').value });
+      const rawOptsAr = [0,1,2,3].map(i => (document.getElementById(`qe-opt-ar-${i}`).value || '').trim());
+      const rawOptsEn = [0,1,2,3].map(i => (document.getElementById(`qe-opt-en-${i}`).value || '').trim());
+      const rawAns = (document.getElementById('qe-ans').value || 'A').trim();
       const qObj = {
         id: qId || uid('q'),
-        type: document.getElementById('qe-type').value,
+        type,
         difficulty: document.getElementById('qe-diff').value,
         questionAr: (document.getElementById('qe-qar').value || '').trim(),
         questionEn: (document.getElementById('qe-qen').value || '').trim(),
-        options: [0,1,2,3].map(i => (document.getElementById(`qe-opt-ar-${i}`).value || '').trim()),
-        optionsEn: [0,1,2,3].map(i => (document.getElementById(`qe-opt-en-${i}`).value || '').trim()),
-        correctAnswer: (document.getElementById('qe-ans').value || 'A').trim(),
+        options: type === 'TF' ? [rawOptsAr[0] || 'صح', rawOptsAr[1] || 'خطأ'] : rawOptsAr,
+        optionsEn: type === 'TF' ? [rawOptsEn[0] || 'True', rawOptsEn[1] || 'False'] : rawOptsEn,
+        correctAnswer: type === 'TF' ? normalizeTfAnswer(rawAns) : rawAns,
         keywords: (document.getElementById('qe-kw').value || '').trim(),
         explanationAr: (document.getElementById('qe-exp-ar').value || '').trim(),
         explanationEn: (document.getElementById('qe-exp-en').value || '').trim()
@@ -1814,9 +2153,11 @@
 
     function openGenerateExamModal() {
       const cats = getStandaloneCategories();
+      const gradeLevels = getGradeLevels();
+      const defaultGrade = gradeLevels.some(g => g.id === ui.curriculumGrade) ? ui.curriculumGrade : (gradeLevels[0]?.id || 'm1');
       openModal(`
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 class="font-black text-sm">⚡ ${t('إنشاء امتحان منفصل من بنك الأسئلة (غير تابع لوحدة أو درس)', 'Create Standalone Exam from Question Bank')}</h3>
+          <h3 class="font-black text-sm">⚡ ${t('توليد امتحان منفصل بالتوزيع الدقيق للأنواع', 'Generate Standalone Exam (Exact Type & Difficulty Control)')}</h3>
           <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
         </div>
         <div class="p-4 overflow-y-auto space-y-3 text-xs">
@@ -1825,30 +2166,43 @@
             <input id="gx-title-en" dir="ltr" placeholder="Exam Title in English" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             <div>
               <label class="font-black text-[11px]">${t('المرحلة المستهدفة', 'Target Grade')}</label>
-              <select id="gx-grade" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              <select id="gx-grade" onchange="updateGenerateExamPoolStats()" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                ${gradeLevels.map(g => `<option value="${g.id}" ${defaultGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="font-black text-[11px]">${t('التصنيف من البنك المنفصل', 'Standalone Bank Category')}</label>
-              <select id="gx-cat" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <select id="gx-cat" onchange="updateGenerateExamPoolStats()" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
                 <option value="all">${tAttr('كل تصنيفات البنك المنفصل', 'All Standalone Categories')}</option>
                 ${cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
               </select>
             </div>
+          </div>
+
+          <div id="gx-pool-stats" class="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-[11px] font-black text-sky-900 dark:text-sky-200"></div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div>
-              <label class="font-black text-[11px]">${t('عدد الأسئلة', 'Number of Questions')}</label>
-              <input id="gx-count" type="number" min="1" max="500" value="15" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+              <label class="font-black text-[11px]">🔘 ${t('اختيارات (MCQ)', 'MCQ Questions')}</label>
+              <input id="gx-mcq-count" type="number" min="0" max="500" value="10" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
             <div>
-              <label class="font-black text-[11px]">${t('مدة الامتحان (بالدقائق، 0=مفتوح)', 'Duration (min, 0=unlimited)')}</label>
+              <label class="font-black text-[11px]">✔️❌ ${t('صح وخطأ (TF)', 'True / False')}</label>
+              <input id="gx-tf-count" type="number" min="0" max="500" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            </div>
+            <div>
+              <label class="font-black text-[11px]">✍️ ${t('مقالي (ESSAY)', 'ESSAY Questions')}</label>
+              <input id="gx-essay-count" type="number" min="0" max="500" value="3" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            </div>
+            <div>
+              <label class="font-black text-[11px]">⏱️ ${t('المدة (دقيقة، 0=مفتوح)', 'Duration (min)')}</label>
               <input id="gx-dur" type="number" min="0" value="20" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
           </div>
 
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-2">
             <label class="flex items-center gap-2 font-black cursor-pointer">
-              <input id="gx-include-lessons" type="checkbox" class="accent-emerald-600" />
+              <input id="gx-include-lessons" type="checkbox" onchange="updateGenerateExamPoolStats()" class="accent-emerald-600" />
               <span>📚 ${t('ضمّ أسئلة دروس نفس المرحلة أيضاً (اختياري)', 'Also include lesson questions from the same grade (optional)')}</span>
             </label>
             <label class="flex items-center gap-2 font-black cursor-pointer">
@@ -1863,6 +2217,33 @@
           <button type="button" onclick="confirmGenerateExam()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">⚡ ${t('إنشاء وحفظ الامتحان المنفصل الآن', 'Create & Save Standalone Exam')}</button>
         </div>
       `, 'max-w-2xl');
+      setTimeout(updateGenerateExamPoolStats, 30);
+    }
+
+    function getGenerateExamPool(targetGrade, targetCat, includeLessons) {
+      let pool = (state.standaloneQuestions || []).filter(q =>
+        q.grade === targetGrade && (targetCat === 'all' || (q.category || '') === targetCat)
+      ).map(q => ({ ...q, id: uid('q') }));
+
+      if (includeLessons) {
+        (state.lessons || []).filter(l => l.grade === targetGrade).forEach(l => {
+          (l.questions || []).forEach(q => pool.push({ ...q, id: uid('q') }));
+        });
+      }
+      return pool;
+    }
+
+    function updateGenerateExamPoolStats() {
+      const box = document.getElementById('gx-pool-stats');
+      if (!box) return;
+      const grade = document.getElementById('gx-grade')?.value || '';
+      const cat = document.getElementById('gx-cat')?.value || 'all';
+      const inc = !!document.getElementById('gx-include-lessons')?.checked;
+      const pool = getGenerateExamPool(grade, cat, inc);
+      const mcqCount = pool.filter(q => getQuestionType(q) === 'MCQ').length;
+      const tfCount = pool.filter(q => getQuestionType(q) === 'TF').length;
+      const essayCount = pool.filter(q => getQuestionType(q) === 'ESSAY').length;
+      box.innerHTML = `📊 ${t('المتاح في هذه المرحلة:', 'Available in pool:')} <strong>${pool.length}</strong> ${t('سؤال', 'Qs')} — (MCQ: <strong>${mcqCount}</strong> • ✔️❌ TF: <strong>${tfCount}</strong> • ✍️ ESSAY: <strong>${essayCount}</strong>)`;
     }
 
     function shuffleArr(arr) {
@@ -1874,50 +2255,61 @@
       return a;
     }
 
+    function pickQuestionsWithDifficulty(pool, desired, useRatio) {
+      const count = Math.min(pool.length, Math.max(0, desired));
+      if (!count) return [];
+      if (!useRatio) return shuffleArr(pool).slice(0, count);
+
+      const buckets = {
+        easy: shuffleArr(pool.filter(q => q.difficulty === 'easy')),
+        medium: shuffleArr(pool.filter(q => !q.difficulty || q.difficulty === 'medium')),
+        above_medium: shuffleArr(pool.filter(q => q.difficulty === 'above_medium')),
+        hard: shuffleArr(pool.filter(q => q.difficulty === 'hard'))
+      };
+      const targets = {
+        easy: Math.round(count * 0.2),
+        medium: Math.round(count * 0.2),
+        above_medium: Math.round(count * 0.2),
+        hard: Math.max(0, count - Math.round(count * 0.2) * 3)
+      };
+      const picked = [];
+      const usedIds = new Set();
+      Object.keys(targets).forEach(k => {
+        buckets[k].slice(0, targets[k]).forEach(q => { picked.push(q); usedIds.add(q.id); });
+      });
+      if (picked.length < count) {
+        shuffleArr(pool.filter(q => !usedIds.has(q.id))).slice(0, count - picked.length).forEach(q => picked.push(q));
+      }
+      return shuffleArr(picked);
+    }
+
     function confirmGenerateExam() {
       const targetGrade = document.getElementById('gx-grade').value;
       const targetCat = document.getElementById('gx-cat').value;
       const includeLessons = !!document.getElementById('gx-include-lessons').checked;
       const useRatio = !!document.getElementById('gx-ratio').checked;
 
-      let pool = (state.standaloneQuestions || []).filter(q =>
-        q.grade === targetGrade && (targetCat === 'all' || (q.category || '') === targetCat)
-      ).map(q => ({ ...q, id: uid('q') }));
-
-      if (includeLessons) {
-        (state.lessons || []).filter(l => l.grade === targetGrade).forEach(l => {
-          (l.questions || []).forEach(q => pool.push({ ...q, id: uid('q') }));
-        });
-      }
-
+      const pool = getGenerateExamPool(targetGrade, targetCat, includeLessons);
       if (!pool.length) return showToast(tPlain('لا توجد أسئلة متاحة لهذه المرحلة في البنك المنفصل بعد!', 'No questions found in the standalone bank for this grade!'), 'warning');
 
-      const desired = Math.min(pool.length, Math.max(1, parseInt(document.getElementById('gx-count').value || '10', 10) || 10));
-      let picked = [];
+      const desiredMcq = Math.max(0, parseInt(document.getElementById('gx-mcq-count')?.value || '0', 10) || 0);
+      const desiredTf = Math.max(0, parseInt(document.getElementById('gx-tf-count')?.value || '0', 10) || 0);
+      const desiredEssay = Math.max(0, parseInt(document.getElementById('gx-essay-count')?.value || '0', 10) || 0);
+      if (desiredMcq + desiredTf + desiredEssay <= 0) {
+        return showToast(tPlain('حدد عدداً واحداً على الأقل لأسئلة الاختيارات أو الصح والخطأ أو المقالي', 'Specify at least 1 MCQ, TF, or ESSAY question'), 'warning');
+      }
 
-      if (useRatio) {
-        const buckets = {
-          easy: shuffleArr(pool.filter(q => q.difficulty === 'easy')),
-          medium: shuffleArr(pool.filter(q => !q.difficulty || q.difficulty === 'medium')),
-          above_medium: shuffleArr(pool.filter(q => q.difficulty === 'above_medium')),
-          hard: shuffleArr(pool.filter(q => q.difficulty === 'hard'))
-        };
-        const targets = {
-          easy: Math.round(desired * 0.2),
-          medium: Math.round(desired * 0.2),
-          above_medium: Math.round(desired * 0.2),
-          hard: desired - Math.round(desired * 0.2) * 3
-        };
-        const usedIds = new Set();
-        Object.keys(targets).forEach(k => {
-          buckets[k].slice(0, targets[k]).forEach(q => { picked.push(q); usedIds.add(q.id); });
-        });
-        if (picked.length < desired) {
-          shuffleArr(pool.filter(q => !usedIds.has(q.id))).slice(0, desired - picked.length).forEach(q => picked.push(q));
-        }
-        picked = shuffleArr(picked);
-      } else {
-        picked = shuffleArr(pool).slice(0, desired);
+      const mcqPool = pool.filter(q => getQuestionType(q) === 'MCQ');
+      const tfPool = pool.filter(q => getQuestionType(q) === 'TF');
+      const essayPool = pool.filter(q => getQuestionType(q) === 'ESSAY');
+
+      const pickedMcq = pickQuestionsWithDifficulty(mcqPool, desiredMcq, useRatio);
+      const pickedTf = pickQuestionsWithDifficulty(tfPool, desiredTf, useRatio);
+      const pickedEssay = pickQuestionsWithDifficulty(essayPool, desiredEssay, useRatio);
+      const picked = [...pickedMcq, ...pickedTf, ...pickedEssay];
+
+      if (!picked.length) {
+        return showToast(tPlain('لا توجد أسئلة مطابقة للأنواع المطلوبة في هذه المرحلة!', 'No questions match the requested types for this grade!'), 'warning');
       }
 
       const titleAr = (document.getElementById('gx-title-ar').value || '').trim() || `امتحان منفصل (${picked.length} سؤال)`;
@@ -1939,8 +2331,397 @@
       saveState();
       closeModal();
       ui.qbankSubTab = 'exams';
-      showToast(tPlain(`تم إنشاء الامتحان المنفصل (${picked.length} سؤال) ونشره للطلاب 🏆`, `Standalone exam created (${picked.length} Qs) & published 🏆`), 'success');
+      showToast(tPlain(`تم إنشاء الامتحان المنفصل (${pickedMcq.length} اختيارات + ${pickedTf.length} صح وخطأ + ${pickedEssay.length} مقالي) 🏆`, `Standalone exam created (${pickedMcq.length} MCQ + ${pickedTf.length} TF + ${pickedEssay.length} ESSAY) 🏆`), 'success');
       renderApp();
+    }
+
+    function openImportStandaloneExamModal() {
+      const gradeLevels = getGradeLevels();
+      const defaultGrade = gradeLevels.some(g => g.id === ui.curriculumGrade) ? ui.curriculumGrade : (gradeLevels[0]?.id || 'm1');
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">📥 ${t('استيراد امتحان منفصل جاهز (JSON) بدون إضافته للبنك', 'Import Standalone Exam Directly (JSON)')}</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="ise-title-ar" placeholder="${tAttr('اسم الامتحان بالعربي (اختياري لو موجود في JSON)', 'Exam Title AR (optional if in JSON)')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="ise-title-en" dir="ltr" placeholder="Exam Title EN (optional)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <select id="ise-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              ${gradeLevels.map(g => `<option value="${g.id}" ${defaultGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+            </select>
+            <input id="ise-dur" type="number" min="0" value="20" placeholder="${tAttr('مدة الامتحان (دقيقة)', 'Duration (min)')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-black cursor-pointer">
+              📁 ${t('اختيار ملف .json', 'Choose .json file')}
+              <input type="file" accept=".json,application/json" onchange="loadJsonFileToTextarea(this,'ise-json')" class="hidden" />
+            </label>
+            <div class="flex flex-wrap gap-3">
+              <label class="flex items-center gap-1.5 font-black cursor-pointer">
+                <input id="ise-cert" type="checkbox" checked class="accent-emerald-600" />
+                <span>🎓 ${t('امتحان معتمد', 'Certified')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 font-black cursor-pointer">
+                <input id="ise-save-bank" type="checkbox" class="accent-indigo-600" />
+                <span>💾 ${t('حفظ نسخة في بنك الأسئلة أيضاً', 'Also copy to Q-Bank')}</span>
+              </label>
+            </div>
+          </div>
+          <textarea id="ise-json" dir="ltr" rows="9" placeholder='{ "titleAr": "امتحان الشهر", "questions": [ { "type": "MCQ", "questionAr": "...", "options": ["أ","ب","ج","د"], "correctAnswer": "A" } ] }' class="code-editor w-full p-3 rounded-2xl bg-slate-900 text-emerald-300 text-xs"></textarea>
+          <button type="button" onclick="processImportStandaloneExam()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ ${t('اعتماد الامتحان المنفصل ونشره للطلاب', 'Create & Publish Standalone Exam')}</button>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function processImportStandaloneExam() {
+      let rawText = (document.getElementById('ise-json')?.value || '').trim();
+      rawText = rawText.replace(/^\x60{3}json\s*/i, '').replace(/^\x60{3}\s*/i, '').replace(/\x60{3}$/i, '').trim();
+      if (!rawText) return showToast(tPlain('الصق كود JSON أولاً', 'Paste JSON first'), 'warning');
+      try {
+        const parsed = JSON.parse(rawText);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.questions) ? parsed.questions : (parsed.lesson && Array.isArray(parsed.lesson.questions) ? parsed.lesson.questions : []));
+        if (!list.length) throw new Error('No questions array found in JSON');
+
+        const questions = normalizeQuestionsArray(list);
+        const targetGrade = document.getElementById('ise-grade')?.value || parsed.grade || ui.curriculumGrade || 'm1';
+        const titleAr = (document.getElementById('ise-title-ar')?.value || '').trim() || parsed.titleAr || `امتحان مستورد (${questions.length} سؤال)`;
+        const titleEn = (document.getElementById('ise-title-en')?.value || '').trim() || parsed.titleEn || titleAr;
+        const dur = Math.max(0, parseInt(document.getElementById('ise-dur')?.value || String(parsed.examDurationMinutes ?? 20), 10) || 0);
+        const certified = !!document.getElementById('ise-cert')?.checked;
+        const alsoSaveToBank = !!document.getElementById('ise-save-bank')?.checked;
+
+        if (!Array.isArray(state.standaloneExams)) state.standaloneExams = [];
+        state.standaloneExams.unshift({
+          id: uid('sexam'),
+          grade: targetGrade,
+          titleAr,
+          titleEn,
+          examDurationMinutes: dur,
+          certified,
+          active: true,
+          questions,
+          createdAt: Date.now()
+        });
+
+        if (alsoSaveToBank) {
+          if (!Array.isArray(state.standaloneQuestions)) state.standaloneQuestions = [];
+          const bankCopies = questions.map(q => ({ ...q, id: uid('sq'), grade: targetGrade, category: titleAr, createdAt: Date.now() }));
+          state.standaloneQuestions = [...bankCopies, ...state.standaloneQuestions];
+        }
+
+        saveState();
+        closeModal();
+        ui.qbankSubTab = 'exams';
+        showToast(tPlain(`تم إنشاء الامتحان المنفصل (${questions.length} سؤال) بنجاح 🏆`, `Standalone exam imported (${questions.length} Qs) 🏆`), 'success');
+        renderApp();
+      } catch (err) {
+        showToast(tPlain('خطأ في تنسيق JSON: ', 'Invalid JSON: ') + err.message, 'error');
+      }
+    }
+
+    function toggleSelectBankQuestion(qId) {
+      if (!Array.isArray(ui.selectedBankQuestionIds)) ui.selectedBankQuestionIds = [];
+      const idx = ui.selectedBankQuestionIds.indexOf(qId);
+      if (idx >= 0) ui.selectedBankQuestionIds.splice(idx, 1);
+      else ui.selectedBankQuestionIds.push(qId);
+      renderApp();
+    }
+
+    function clearSelectedBankQuestions() {
+      ui.selectedBankQuestionIds = [];
+      renderApp();
+    }
+
+    function findSelectedQuestionsObjects() {
+      const ids = new Set(ui.selectedBankQuestionIds || []);
+      if (!ids.size) return [];
+      const found = [];
+      (state.standaloneQuestions || []).forEach(q => {
+        if (ids.has(q.id)) found.push(q);
+      });
+      getAllLessonQuestionsFlat().forEach(q => {
+        if (ids.has(q.id) && !found.some(x => x.id === q.id)) found.push(q);
+      });
+      return found;
+    }
+
+    function openCreateExamFromSelectedModal() {
+      const picked = findSelectedQuestionsObjects();
+      if (!picked.length) return showToast(tPlain('اختر سؤالاً واحداً على الأقل أولاً', 'Select at least one question first'), 'warning');
+      const gradeLevels = getGradeLevels();
+      const guessedGrade = picked[0].grade || ui.curriculumGrade || (gradeLevels[0]?.id || 'm1');
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">☑️ ${t('إنشاء امتحان منفصل من الأسئلة المحددة', 'Create Exam from Selected Questions')} (${picked.length})</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="ces-title-ar" placeholder="اسم الامتحان بالعربي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="ces-title-en" dir="ltr" placeholder="Exam Title in English" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <select id="ces-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              ${gradeLevels.map(g => `<option value="${g.id}" ${guessedGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+            </select>
+            <input id="ces-dur" type="number" min="0" value="20" placeholder="${tAttr('المدة (دقيقة)', 'Duration (min)')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+          </div>
+          <label class="flex items-center gap-2 font-black cursor-pointer">
+            <input id="ces-cert" type="checkbox" checked class="accent-emerald-600" />
+            <span>🎓 ${t('امتحان معتمد (شهادة عند 90%+)', 'Certified Exam (90%+ certificate)')}</span>
+          </label>
+          <button type="button" onclick="confirmCreateExamFromSelected()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ ${t('إنشاء ونشر الامتحان الآن', 'Create & Publish Exam')}</button>
+        </div>
+      `, 'max-w-lg');
+    }
+
+    function confirmCreateExamFromSelected() {
+      const picked = findSelectedQuestionsObjects().map(q => ({ ...q, id: uid('q') }));
+      if (!picked.length) return;
+      const titleAr = (document.getElementById('ces-title-ar')?.value || '').trim() || `امتحان مخصص (${picked.length} سؤال)`;
+      const titleEn = (document.getElementById('ces-title-en')?.value || '').trim() || titleAr;
+      const grade = document.getElementById('ces-grade')?.value || ui.curriculumGrade || 'm1';
+      const dur = Math.max(0, parseInt(document.getElementById('ces-dur')?.value || '20', 10) || 0);
+      const certified = !!document.getElementById('ces-cert')?.checked;
+
+      if (!Array.isArray(state.standaloneExams)) state.standaloneExams = [];
+      state.standaloneExams.unshift({
+        id: uid('sexam'),
+        grade,
+        titleAr,
+        titleEn,
+        examDurationMinutes: dur,
+        certified,
+        active: true,
+        questions: picked,
+        createdAt: Date.now()
+      });
+      ui.selectedBankQuestionIds = [];
+      ui.qbankSubTab = 'exams';
+      saveState();
+      closeModal();
+      showToast(tPlain(`تم إنشاء الامتحان المخصص (${picked.length} سؤال) 🏆`, `Custom exam created (${picked.length} Qs) 🏆`), 'success');
+      renderApp();
+    }
+
+    function openEditStandaloneExamModal(examId) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      const qs = Array.isArray(ex.questions) ? ex.questions : [];
+      const mcqCount = qs.filter(q => getQuestionType(q) === 'MCQ').length;
+      const tfCount = qs.filter(q => getQuestionType(q) === 'TF').length;
+      const essayCount = qs.filter(q => getQuestionType(q) === 'ESSAY').length;
+
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">✏️ ${t('تعديل الامتحان المنفصل وأسئلته', 'Edit Standalone Exam & Questions')}</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-4 text-xs">
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="ese-title-ar" value="${escapeHtml(ex.titleAr || '')}" placeholder="اسم الامتحان بالعربي" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+              <input id="ese-title-en" dir="ltr" value="${escapeHtml(ex.titleEn || '')}" placeholder="Exam Title EN" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+              <select id="ese-grade" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold">
+                ${getGradeLevels().map(g => `<option value="${g.id}" ${ex.grade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              </select>
+              <input id="ese-dur" type="number" min="0" value="${escapeHtml(ex.examDurationMinutes ?? 20)}" placeholder="المدة بالدقائق" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-2 font-black cursor-pointer">
+                <input id="ese-cert" type="checkbox" ${ex.certified ? 'checked' : ''} class="accent-emerald-600" />
+                <span>🎓 ${t('امتحان معتمد (شهادة 90%+)', 'Certified (90%+)')}</span>
+              </label>
+              <button type="button" onclick="saveStandaloneExamMeta('${escapeHtml(ex.id)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ بيانات الامتحان', 'Save Exam Info')}</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-black">📝 ${t('أسئلة الامتحان:', 'Exam Questions:')} ${qs.length} (MCQ: ${mcqCount} • TF: ${tfCount} • ESSAY: ${essayCount})</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="openExamQuestionEditorModal('${escapeHtml(ex.id)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">➕ ${t('إضافة سؤال يدوياً', 'Add Question')}</button>
+              <button type="button" onclick="openAddFromBankToExamModal('${escapeHtml(ex.id)}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-black">🗃️ ${t('سحب من البنك', 'Pick from Bank')}</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${qs.length ? qs.map((q, idx) => `
+              <div class="p-3 rounded-2xl border flex flex-wrap items-start justify-between gap-2">
+                <div class="flex-1 space-y-1">
+                  <div class="flex flex-wrap gap-1 text-[10px] font-black">
+                    <span class="px-2 py-0.5 rounded bg-slate-900 text-white">#${idx + 1}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getQuestionTypeLabel(q))}</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(q.difficulty || 'medium')}</span>
+                  </div>
+                  <p class="font-black">${t(q.questionAr, q.questionEn)}</p>
+                  <p class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">✔️ ${escapeHtml(q.correctAnswer || '')} ${q.keywords ? `| 🔑 ${escapeHtml(q.keywords)}` : ''}</p>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="moveQuestionInStandaloneExam('${escapeHtml(ex.id)}','${escapeHtml(q.id)}',-1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30 font-black">⬆️</button>
+                  <button type="button" onclick="moveQuestionInStandaloneExam('${escapeHtml(ex.id)}','${escapeHtml(q.id)}',1)" ${idx === qs.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30 font-black">⬇️</button>
+                  <button type="button" onclick="openExamQuestionEditorModal('${escapeHtml(ex.id)}','${escapeHtml(q.id)}')" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-black">✏️</button>
+                  <button type="button" onclick="deleteQuestionFromStandaloneExam('${escapeHtml(ex.id)}','${escapeHtml(q.id)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-black">🗑️</button>
+                </div>
+              </div>`).join('') : `<p class="p-6 text-center text-slate-400 font-bold">${t('لا توجد أسئلة داخل هذا الامتحان بعد.', 'No questions in this exam yet.')}</p>`}
+          </div>
+        </div>
+      `, 'max-w-3xl');
+    }
+
+    function saveStandaloneExamMeta(examId) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      ex.titleAr = (document.getElementById('ese-title-ar')?.value || '').trim() || ex.titleAr;
+      ex.titleEn = (document.getElementById('ese-title-en')?.value || '').trim() || ex.titleAr;
+      ex.grade = document.getElementById('ese-grade')?.value || ex.grade;
+      ex.examDurationMinutes = Math.max(0, parseInt(document.getElementById('ese-dur')?.value || '0', 10) || 0);
+      ex.certified = !!document.getElementById('ese-cert')?.checked;
+      saveState();
+      showToast(tPlain('تم حفظ بيانات الامتحان ☁️', 'Exam info saved ☁️'), 'success');
+      renderApp();
+      openEditStandaloneExamModal(examId);
+    }
+
+    function moveQuestionInStandaloneExam(examId, qId, dir) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex || !Array.isArray(ex.questions)) return;
+      const idx = ex.questions.findIndex(q => q.id === qId);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= ex.questions.length) return;
+      [ex.questions[idx], ex.questions[target]] = [ex.questions[target], ex.questions[idx]];
+      saveState();
+      openEditStandaloneExamModal(examId);
+    }
+
+    function deleteQuestionFromStandaloneExam(examId, qId) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      ex.questions = (ex.questions || []).filter(q => q.id !== qId);
+      saveState();
+      renderApp();
+      openEditStandaloneExamModal(examId);
+    }
+
+    function openExamQuestionEditorModal(examId, qId = '') {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      const existing = qId ? (ex.questions || []).find(q => q.id === qId) : null;
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">${existing ? '✏️ ' + t('تعديل سؤال داخل الامتحان', 'Edit Exam Question') : '➕ ' + t('إضافة سؤال جديد للامتحان', 'Add Question to Exam')}</h3>
+          <button type="button" onclick="openEditStandaloneExamModal('${escapeHtml(examId)}')" class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">↩️</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <select id="eqe-type" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <option value="MCQ" ${(!existing || getQuestionType(existing) === 'MCQ') ? 'selected' : ''}>اختيارات (MCQ)</option>
+              <option value="TF" ${(existing && getQuestionType(existing) === 'TF') ? 'selected' : ''}>صح وخطأ (TF)</option>
+              <option value="ESSAY" ${(existing && getQuestionType(existing) === 'ESSAY') ? 'selected' : ''}>مقالي (ESSAY)</option>
+            </select>
+            <select id="eqe-diff" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <option value="easy" ${existing?.difficulty === 'easy' ? 'selected' : ''}>سهل (Easy)</option>
+              <option value="medium" ${(!existing || existing.difficulty === 'medium') ? 'selected' : ''}>متوسط (Medium)</option>
+              <option value="above_medium" ${existing?.difficulty === 'above_medium' ? 'selected' : ''}>فوق المتوسط</option>
+              <option value="hard" ${existing?.difficulty === 'hard' ? 'selected' : ''}>صعب (Hard)</option>
+            </select>
+          </div>
+          <textarea id="eqe-qar" rows="2" placeholder="نص السؤال بالعربي" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">${escapeHtml(existing?.questionAr || '')}</textarea>
+          <textarea id="eqe-qen" dir="ltr" rows="2" placeholder="Question text in English" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">${escapeHtml(existing?.questionEn || '')}</textarea>
+          <div class="grid grid-cols-2 gap-2">
+            ${[0,1,2,3].map(i => `<input id="eqe-opt-ar-${i}" value="${escapeHtml(existing?.options?.[i] || '')}" placeholder="اختيار ${['A','B','C','D'][i]} (عربي)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />`).join('')}
+            ${[0,1,2,3].map(i => `<input id="eqe-opt-en-${i}" dir="ltr" value="${escapeHtml(existing?.optionsEn?.[i] || '')}" placeholder="Option ${['A','B','C','D'][i]} (EN)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />`).join('')}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="eqe-ans" value="${escapeHtml(existing?.correctAnswer || 'A')}" placeholder="الإجابة الصحيحة (A/B/C/D أو صح/خطأ أو المقالي)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <input id="eqe-kw" value="${escapeHtml(existing?.keywords || '')}" placeholder="كلمات مفتاحية للمقالي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="eqe-exp-ar" value="${escapeHtml(existing?.explanationAr || '')}" placeholder="تفسير بالعربي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
+            <input id="eqe-exp-en" dir="ltr" value="${escapeHtml(existing?.explanationEn || '')}" placeholder="Explanation in EN" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
+          </div>
+          <button type="button" onclick="saveExamQuestionFromModal('${escapeHtml(examId)}','${escapeHtml(qId)}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ السؤال في الامتحان', 'Save Question to Exam')}</button>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function saveExamQuestionFromModal(examId, qId) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      if (!Array.isArray(ex.questions)) ex.questions = [];
+
+      const type = getQuestionType({ type: document.getElementById('eqe-type').value });
+      const rawOptsAr = [0,1,2,3].map(i => (document.getElementById(`eqe-opt-ar-${i}`).value || '').trim());
+      const rawOptsEn = [0,1,2,3].map(i => (document.getElementById(`eqe-opt-en-${i}`).value || '').trim());
+      const rawAns = (document.getElementById('eqe-ans').value || 'A').trim();
+      const qObj = {
+        id: qId || uid('q'),
+        type,
+        difficulty: document.getElementById('eqe-diff').value,
+        questionAr: (document.getElementById('eqe-qar').value || '').trim(),
+        questionEn: (document.getElementById('eqe-qen').value || '').trim(),
+        options: type === 'TF' ? [rawOptsAr[0] || 'صح', rawOptsAr[1] || 'خطأ'] : rawOptsAr,
+        optionsEn: type === 'TF' ? [rawOptsEn[0] || 'True', rawOptsEn[1] || 'False'] : rawOptsEn,
+        correctAnswer: type === 'TF' ? normalizeTfAnswer(rawAns) : rawAns,
+        keywords: (document.getElementById('eqe-kw').value || '').trim(),
+        explanationAr: (document.getElementById('eqe-exp-ar').value || '').trim(),
+        explanationEn: (document.getElementById('eqe-exp-en').value || '').trim()
+      };
+      if (!qObj.questionAr && !qObj.questionEn) return showToast(tPlain('اكتب نص السؤال', 'Enter question text'), 'warning');
+
+      if (qId) {
+        const idx = ex.questions.findIndex(x => x.id === qId);
+        if (idx >= 0) ex.questions[idx] = qObj;
+        else ex.questions.push(qObj);
+      } else {
+        ex.questions.push(qObj);
+      }
+      saveState();
+      showToast(tPlain('تم حفظ السؤال في الامتحان ☁️', 'Question saved ☁️'), 'success');
+      renderApp();
+      openEditStandaloneExamModal(examId);
+    }
+
+    function openAddFromBankToExamModal(examId) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      const bankQs = (state.standaloneQuestions || []).filter(q => q.grade === ex.grade);
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">🗃️ ${t('إضافة أسئلة من البنك إلى الامتحان', 'Add Questions from Bank')} (${escapeHtml(getGradeDisplayName(ex.grade))})</h3>
+          <button type="button" onclick="openEditStandaloneExamModal('${escapeHtml(examId)}')" class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">↩️</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+          ${bankQs.length ? `
+            <div class="space-y-2 max-h-80 overflow-y-auto">
+              ${bankQs.map(q => `
+                <label class="flex items-start gap-2.5 p-3 rounded-2xl border hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                  <input type="checkbox" class="add-bank-q-cb accent-emerald-600 mt-1" value="${escapeHtml(q.id)}" />
+                  <div class="flex-1">
+                    <span class="text-[10px] font-black px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(q.type || 'MCQ')}</span>
+                    <span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(q.difficulty || 'medium')}</span>
+                    <p class="font-black mt-1">${t(q.questionAr, q.questionEn)}</p>
+                  </div>
+                </label>`).join('')}
+            </div>
+            <button type="button" onclick="addSelectedBankQuestionsToExam('${escapeHtml(examId)}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">➕ ${t('إضافة الأسئلة المحددة للامتحان', 'Add Selected to Exam')}</button>
+          ` : `<p class="p-6 text-center text-slate-400 font-bold">${t('لا توجد أسئلة في البنك المنفصل لهذه المرحلة.', 'No standalone bank questions for this grade.')}</p>`}
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function addSelectedBankQuestionsToExam(examId) {
+      const ex = (state.standaloneExams || []).find(e => e.id === examId);
+      if (!ex) return;
+      const checkedIds = Array.from(document.querySelectorAll('.add-bank-q-cb:checked')).map(cb => cb.value);
+      if (!checkedIds.length) return showToast(tPlain('اختر سؤالاً واحداً على الأقل', 'Select at least one question'), 'warning');
+      const toAdd = (state.standaloneQuestions || []).filter(q => checkedIds.includes(q.id)).map(q => ({ ...q, id: uid('q') }));
+      if (!Array.isArray(ex.questions)) ex.questions = [];
+      ex.questions.push(...toAdd);
+      saveState();
+      showToast(tPlain(`تمت إضافة ${toAdd.length} سؤالاً للامتحان ☁️`, `Added ${toAdd.length} questions ☁️`), 'success');
+      renderApp();
+      openEditStandaloneExamModal(examId);
     }
 
     function toggleStandaloneExamActive(examId) {
@@ -1962,66 +2743,138 @@
     // =========================================================================
     // 12. CERTIFICATES, ADMIN ACCOUNTS, BRANDING & BACKUPS
     // =========================================================================
+    function getDefaultCertLayout() {
+      return {
+        studentName: { x: 500, y: 335, size: 46, color: '#0f172a' },
+        examScore:   { x: 500, y: 465, size: 28, color: '#d97706' },
+        date:        { x: 200, y: 600, size: 18, color: '#64748b' },
+        teacherName: { x: 780, y: 600, size: 18, color: '#64748b' },
+        signature:   { x: 780, y: 540, size: 190 },
+        customLine:  { x: 500, y: 520, size: 22, color: '#334155' }
+      };
+    }
+
+    function getCertConfigWithDefaults(rawCfg) {
+      const def = createDefaultState().certificate;
+      const src = rawCfg || state.certificate || {};
+      const defLayout = getDefaultCertLayout();
+      const srcLayout = src.layout || {};
+      const mergedLayout = {};
+      Object.keys(defLayout).forEach(k => {
+        mergedLayout[k] = { ...defLayout[k], ...(srcLayout[k] || {}) };
+      });
+      return {
+        ...def,
+        ...src,
+        showDefaultTexts: src.showDefaultTexts !== undefined ? !!src.showDefaultTexts : !src.bgTemplateUrl,
+        showStudentName: src.showStudentName !== undefined ? !!src.showStudentName : true,
+        showExamScore: src.showExamScore !== undefined ? !!src.showExamScore : true,
+        showDate: src.showDate !== undefined ? !!src.showDate : true,
+        showTeacherName: src.showTeacherName !== undefined ? !!src.showTeacherName : true,
+        showSignature: src.showSignature !== undefined ? !!src.showSignature : true,
+        showCustomLine: !!src.showCustomLine,
+        layout: mergedLayout
+      };
+    }
+
     function drawCertificateOnCanvas(canvas, studentName, examTitle, percent, dateStr, certCfg) {
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const W = canvas.width = 1000;
       const H = canvas.height = 700;
-      const cfg = certCfg || state.certificate;
+      const cfg = getCertConfigWithDefaults(certCfg);
+      const lay = cfg.layout;
+
+      const drawForeground = () => {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+
+        if (cfg.showDefaultTexts) {
+          if (!cfg.bgTemplateUrl) {
+            ctx.strokeStyle = cfg.borderColor || '#059669';
+            ctx.lineWidth = 18;
+            ctx.strokeRect(24, 24, W - 48, H - 48);
+
+            ctx.strokeStyle = cfg.accentColor || '#d97706';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(46, 46, W - 92, H - 92);
+          }
+
+          ctx.fillStyle = cfg.borderColor || '#059669';
+          ctx.font = '900 44px Cairo, sans-serif';
+          ctx.fillText(ui.lang === 'en' ? (cfg.titleEn || 'Certificate of Excellence') : (cfg.titleAr || 'شهادة تفوق وتقدير'), W / 2, 145);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = '700 22px Cairo, sans-serif';
+          ctx.fillText((state.branding && state.branding.academyName) || 'Mr Eslam Academy', W / 2, 195);
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '700 22px Cairo, sans-serif';
+          ctx.fillText(ui.lang === 'en' ? (cfg.subtitleEn || 'Presented to') : (cfg.subtitleAr || 'تُمنح هذه الشهادة للطالب/ة'), W / 2, 265);
+
+          ctx.fillStyle = '#475569';
+          ctx.font = '700 21px Cairo, sans-serif';
+          ctx.fillText(ui.lang === 'en' ? (cfg.bodyEn || '') : (cfg.bodyAr || ''), W / 2, 405);
+        }
+
+        if (cfg.showStudentName) {
+          ctx.fillStyle = lay.studentName.color || '#0f172a';
+          ctx.font = `900 ${Number(lay.studentName.size) || 46}px Cairo, sans-serif`;
+          ctx.fillText(studentName || 'Student Name', Number(lay.studentName.x) || 500, Number(lay.studentName.y) || 335);
+        }
+
+        if (cfg.showExamScore) {
+          ctx.fillStyle = lay.examScore.color || cfg.accentColor || '#d97706';
+          ctx.font = `900 ${Number(lay.examScore.size) || 28}px Cairo, sans-serif`;
+          ctx.fillText(`${examTitle} — ${percent}%`, Number(lay.examScore.x) || 500, Number(lay.examScore.y) || 465);
+        }
+
+        if (cfg.showCustomLine && (cfg.customLineText || '').trim()) {
+          ctx.fillStyle = lay.customLine.color || '#334155';
+          ctx.font = `700 ${Number(lay.customLine.size) || 22}px Cairo, sans-serif`;
+          ctx.fillText(cfg.customLineText.trim(), Number(lay.customLine.x) || 500, Number(lay.customLine.y) || 520);
+        }
+
+        if (cfg.showDate) {
+          ctx.fillStyle = lay.date.color || '#64748b';
+          ctx.font = `700 ${Number(lay.date.size) || 18}px Cairo, sans-serif`;
+          ctx.fillText(dateStr || new Date().toLocaleDateString('ar-EG'), Number(lay.date.x) || 200, Number(lay.date.y) || 600);
+        }
+
+        if (cfg.showTeacherName) {
+          ctx.fillStyle = lay.teacherName.color || '#64748b';
+          ctx.font = `700 ${Number(lay.teacherName.size) || 18}px Cairo, sans-serif`;
+          ctx.fillText((state.branding && state.branding.teacherName) || 'Mr. Eslam Magdy', Number(lay.teacherName.x) || 780, Number(lay.teacherName.y) || 600);
+        }
+
+        if (cfg.showSignature && cfg.signatureUrl) {
+          const sigImg = new Image();
+          sigImg.onload = () => {
+            const targetW = Number(lay.signature.size) || 190;
+            const aspect = (sigImg.height || 80) / (sigImg.width || 190);
+            const drawW = targetW;
+            const drawH = Math.max(20, Math.round(targetW * aspect));
+            const sx = (Number(lay.signature.x) || 780) - drawW / 2;
+            const sy = (Number(lay.signature.y) || 540) - drawH / 2;
+            ctx.drawImage(sigImg, sx, sy, drawW, drawH);
+          };
+          sigImg.src = cfg.signatureUrl;
+        }
+      };
 
       ctx.fillStyle = cfg.bgColor || '#ffffff';
       ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = cfg.borderColor || '#059669';
-      ctx.lineWidth = 18;
-      ctx.strokeRect(24, 24, W - 48, H - 48);
-
-      ctx.strokeStyle = cfg.accentColor || '#d97706';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(46, 46, W - 92, H - 92);
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = cfg.borderColor || '#059669';
-      ctx.font = '900 44px Cairo, sans-serif';
-      ctx.fillText(ui.lang === 'en' ? (cfg.titleEn || 'Certificate of Excellence') : (cfg.titleAr || 'شهادة تفوق وتقدير'), W / 2, 145);
-
-      ctx.fillStyle = '#64748b';
-      ctx.font = '700 22px Cairo, sans-serif';
-      ctx.fillText((state.branding && state.branding.academyName) || 'Mr Eslam Academy', W / 2, 195);
-
-      ctx.fillStyle = '#334155';
-      ctx.font = '700 22px Cairo, sans-serif';
-      ctx.fillText(ui.lang === 'en' ? (cfg.subtitleEn || 'Presented to') : (cfg.subtitleAr || 'تُمنح هذه الشهادة للطالب/ة'), W / 2, 265);
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '900 46px Cairo, sans-serif';
-      ctx.fillText(studentName || 'Student Name', W / 2, 335);
-
-      ctx.fillStyle = '#475569';
-      ctx.font = '700 21px Cairo, sans-serif';
-      ctx.fillText(ui.lang === 'en' ? (cfg.bodyEn || '') : (cfg.bodyAr || ''), W / 2, 405);
-
-      ctx.fillStyle = cfg.accentColor || '#d97706';
-      ctx.font = '900 28px Cairo, sans-serif';
-      ctx.fillText(`${examTitle} — ${percent}%`, W / 2, 465);
-
-      ctx.fillStyle = '#64748b';
-      ctx.font = '700 18px Cairo, sans-serif';
-      ctx.fillText(dateStr || new Date().toLocaleDateString('ar-EG'), 200, 600);
-      ctx.fillText((state.branding && state.branding.teacherName) || 'Mr. Eslam Magdy', W - 220, 600);
-
-      if (cfg.signatureUrl) {
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 190, maxH = 85;
-          const ratio = Math.min(maxW / (img.width || maxW), maxH / (img.height || maxH), 1);
-          const drawW = (img.width || maxW) * ratio;
-          const drawH = (img.height || maxH) * ratio;
-          const x = (W - 220) - drawW / 2;
-          const y = 575 - drawH;
-          ctx.drawImage(img, x, y, drawW, drawH);
+      if (cfg.bgTemplateUrl) {
+        const bgImg = new Image();
+        bgImg.onload = () => {
+          ctx.drawImage(bgImg, 0, 0, W, H);
+          drawForeground();
         };
-        img.src = cfg.signatureUrl;
+        bgImg.onerror = drawForeground;
+        bgImg.src = cfg.bgTemplateUrl;
+      } else {
+        drawForeground();
       }
     }
 
@@ -2049,49 +2902,207 @@
     }
 
     function openCertDesignerModal() {
+      state.certificate = getCertConfigWithDefaults(state.certificate);
       const c = state.certificate;
+      const activeKey = ui.certEditorActiveEl || 'studentName';
+      const elTabs = [
+        { key: 'studentName', ar: '👤 اسم الطالب', en: '👤 Student Name' },
+        { key: 'examScore',   ar: '🏆 الامتحان والدرجة', en: '🏆 Exam & Score' },
+        { key: 'signature',   ar: '✍️ التوقيع', en: '✍️ Signature' },
+        { key: 'teacherName', ar: '👨‍🏫 اسم المعلم', en: '👨‍🏫 Teacher' },
+        { key: 'date',        ar: '📅 التاريخ', en: '📅 Date' },
+        { key: 'customLine',  ar: '📝 نص إضافي', en: '📝 Custom Text' }
+      ];
+      const cur = c.layout[activeKey] || c.layout.studentName;
+      const isSig = activeKey === 'signature';
+
       openModal(`
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 class="font-black text-sm">🎓 ${t('تصميم الشهادة وتوقيع المعلم', 'Certificate Designer & Signature')}</h3>
+          <h3 class="font-black text-sm">🎨 ${t('محرر الشهادة الاحترافي (قالب Canva + تحكم كامل بالملي)', 'Pro Certificate Designer (Canva Template + Exact Layout)')}</h3>
           <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
         </div>
-        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+        <div class="p-4 overflow-y-auto space-y-3.5 text-xs">
           <canvas id="cert-preview-canvas" class="w-full rounded-2xl border shadow-sm"></canvas>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="cd-tar" value="${escapeHtml(c.titleAr)}" oninput="refreshCertPreview()" placeholder="العنوان بالعربي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-            <input id="cd-ten" dir="ltr" value="${escapeHtml(c.titleEn)}" oninput="refreshCertPreview()" placeholder="Title in English" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
-            <input id="cd-bar" value="${escapeHtml(c.bodyAr)}" oninput="refreshCertPreview()" placeholder="نص الإنجاز بالعربي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
-            <input id="cd-ben" dir="ltr" value="${escapeHtml(c.bodyEn)}" oninput="refreshCertPreview()" placeholder="Body in English" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <label class="flex items-center gap-1.5 font-black"><span>${t('الإطار', 'Border')}</span><input id="cd-border" type="color" value="${escapeHtml(c.borderColor || '#059669')}" oninput="refreshCertPreview()" /></label>
-            <label class="flex items-center gap-1.5 font-black"><span>${t('التميّز', 'Accent')}</span><input id="cd-accent" type="color" value="${escapeHtml(c.accentColor || '#d97706')}" oninput="refreshCertPreview()" /></label>
-            <label class="flex items-center gap-1.5 font-black"><span>${t('الخلفية', 'Background')}</span><input id="cd-bg" type="color" value="${escapeHtml(c.bgColor || '#ffffff')}" oninput="refreshCertPreview()" /></label>
-            <label class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-black cursor-pointer hover:bg-emerald-100 transition">
-              ✍️ ${t('رفع صورة توقيعك', 'Upload Signature')}
+
+          <div class="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border">
+            <label class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black cursor-pointer transition">
+              🖼️ ${t('رفع قالب Canva (خلفية)', 'Upload Canva Template')}
+              <input type="file" accept="image/*" onchange="handleCertTemplateUpload(this)" class="hidden" />
+            </label>
+            ${c.bgTemplateUrl ? `<button type="button" onclick="removeCertTemplate()" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️ ${t('حذف القالب', 'Remove Template')}</button>` : ''}
+            <label class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black cursor-pointer transition">
+              ✍️ ${t('رفع وتفريغ توقيعك', 'Upload Signature')}
               <input id="cd-sig-file" type="file" accept="image/*" onchange="handleCertSignatureUpload(this)" class="hidden" />
             </label>
-            <span id="cd-sig-status" class="text-[11px] font-black ${c.signatureUrl ? 'text-emerald-600' : 'text-slate-400'}">${c.signatureUrl ? '✅ ' + t('التوقيع مرفق', 'Signature attached') : t('لم يتم إرفاق توقيع', 'No signature yet')}</span>
-            <button type="button" id="cd-sig-remove" onclick="removeCertSignature()" class="${c.signatureUrl ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️ ${t('حذف التوقيع', 'Remove')}</button>
+            <button type="button" id="cd-sig-remove" onclick="removeCertSignature()" class="${c.signatureUrl ? '' : 'hidden'} px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️ ${t('حذف التوقيع', 'Remove Sig')}</button>
+            <button type="button" onclick="resetCertLayout()" class="px-3 py-2 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-black ms-auto">↺ ${t('ضبط المواقع', 'Reset Positions')}</button>
           </div>
-          <button type="button" onclick="saveCertDesigner()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ تصميم الشهادة + السحابة', 'Save Certificate Design')}</button>
+
+          <div class="p-3 rounded-2xl border space-y-2">
+            <p class="font-black text-[11px] text-slate-500">👁️ ${t('إظهار / إخفاء العناصر فوق الشهادة:', 'Show / Hide Elements:')}</p>
+            <div class="flex flex-wrap gap-2">
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showStudentName ? 'checked' : ''} onchange="state.certificate.showStudentName=this.checked;refreshCertPreview();" class="accent-emerald-600" />
+                <span>👤 ${t('اسم الطالب', 'Student Name')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showExamScore ? 'checked' : ''} onchange="state.certificate.showExamScore=this.checked;refreshCertPreview();" class="accent-emerald-600" />
+                <span>🏆 ${t('الامتحان والدرجة', 'Exam & Score')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showSignature ? 'checked' : ''} onchange="state.certificate.showSignature=this.checked;refreshCertPreview();" class="accent-emerald-600" />
+                <span>✍️ ${t('التوقيع', 'Signature')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showTeacherName ? 'checked' : ''} onchange="state.certificate.showTeacherName=this.checked;refreshCertPreview();" class="accent-emerald-600" />
+                <span>👨‍🏫 ${t('اسم المعلم', 'Teacher Name')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showDate ? 'checked' : ''} onchange="state.certificate.showDate=this.checked;refreshCertPreview();" class="accent-emerald-600" />
+                <span>📅 ${t('التاريخ', 'Date')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showCustomLine ? 'checked' : ''} onchange="state.certificate.showCustomLine=this.checked;openCertDesignerModal();" class="accent-emerald-600" />
+                <span>📝 ${t('نص إضافي', 'Custom Line')}</span>
+              </label>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold cursor-pointer">
+                <input type="checkbox" ${c.showDefaultTexts ? 'checked' : ''} onchange="state.certificate.showDefaultTexts=this.checked;openCertDesignerModal();" class="accent-emerald-600" />
+                <span>📜 ${t('النصوص الافتراضية القديمة', 'Legacy Default Texts')}</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${elTabs.map(et => `
+                <button type="button" onclick="selectCertEditorElement('${et.key}')" class="px-3 py-1.5 rounded-xl font-black transition ${activeKey === et.key ? 'bg-emerald-600 text-white shadow' : 'bg-white dark:bg-slate-900 border'}">${t(et.ar, et.en)}</button>
+              `).join('')}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+              <div>
+                <div class="flex justify-between font-black text-[11px] mb-1">
+                  <span>↔️ ${t('أفقي (X)', 'Horizontal (X)')}</span>
+                  <span id="cd-val-x" class="font-mono text-emerald-700 dark:text-emerald-400">${cur.x}</span>
+                </div>
+                <input id="cd-pos-x" type="range" min="40" max="960" value="${cur.x}" oninput="updateCertActiveLayout('x', this.value)" class="w-full accent-emerald-600" />
+              </div>
+              <div>
+                <div class="flex justify-between font-black text-[11px] mb-1">
+                  <span>↕️ ${t('رأسي (Y)', 'Vertical (Y)')}</span>
+                  <span id="cd-val-y" class="font-mono text-emerald-700 dark:text-emerald-400">${cur.y}</span>
+                </div>
+                <input id="cd-pos-y" type="range" min="40" max="670" value="${cur.y}" oninput="updateCertActiveLayout('y', this.value)" class="w-full accent-emerald-600" />
+              </div>
+              <div>
+                <div class="flex justify-between font-black text-[11px] mb-1">
+                  <span>🔎 ${isSig ? t('عرض التوقيع', 'Signature Width') : t('حجم الخط', 'Font Size')}</span>
+                  <span id="cd-val-size" class="font-mono text-emerald-700 dark:text-emerald-400">${cur.size}</span>
+                </div>
+                <input id="cd-pos-size" type="range" min="${isSig ? 80 : 12}" max="${isSig ? 380 : 76}" value="${cur.size}" oninput="updateCertActiveLayout('size', this.value)" class="w-full accent-emerald-600" />
+              </div>
+            </div>
+
+            ${!isSig ? `
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 font-black">
+                  <span>🎨 ${t('لون العنصر المحدد:', 'Element Color:')}</span>
+                  <input id="cd-pos-color" type="color" value="${escapeHtml(cur.color || '#0f172a')}" oninput="updateCertActiveLayout('color', this.value)" />
+                </label>
+              </div>
+            ` : ''}
+
+            ${(c.showCustomLine || activeKey === 'customLine') ? `
+              <input id="cd-custom-line" value="${escapeHtml(c.customLineText || '')}" oninput="state.certificate.customLineText=this.value;refreshCertPreview();" placeholder="${tAttr('اكتب النص الإضافي الذي يظهر على الشهادة (مثلاً: مع أطيب التمنيات بدوام التفوق)', 'Enter extra custom line text')}" class="w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+            ` : ''}
+          </div>
+
+          ${c.showDefaultTexts ? `
+            <div class="p-3 rounded-2xl border space-y-2.5">
+              <p class="font-black text-[11px] text-slate-500">📜 ${t('إعدادات النصوص والإطار الافتراضي:', 'Default Texts & Frame Settings:')}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="cd-tar" value="${escapeHtml(c.titleAr)}" oninput="state.certificate.titleAr=this.value;refreshCertPreview()" placeholder="العنوان بالعربي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+                <input id="cd-ten" dir="ltr" value="${escapeHtml(c.titleEn)}" oninput="state.certificate.titleEn=this.value;refreshCertPreview()" placeholder="Title in English" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+                <input id="cd-bar" value="${escapeHtml(c.bodyAr)}" oninput="state.certificate.bodyAr=this.value;refreshCertPreview()" placeholder="نص الإنجاز بالعربي" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
+                <input id="cd-ben" dir="ltr" value="${escapeHtml(c.bodyEn)}" oninput="state.certificate.bodyEn=this.value;refreshCertPreview()" placeholder="Body in English" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
+              </div>
+              <div class="flex flex-wrap items-center gap-4">
+                <label class="flex items-center gap-1.5 font-black"><span>${t('الإطار', 'Border')}</span><input id="cd-border" type="color" value="${escapeHtml(c.borderColor || '#059669')}" oninput="state.certificate.borderColor=this.value;refreshCertPreview()" /></label>
+                <label class="flex items-center gap-1.5 font-black"><span>${t('التميّز', 'Accent')}</span><input id="cd-accent" type="color" value="${escapeHtml(c.accentColor || '#d97706')}" oninput="state.certificate.accentColor=this.value;refreshCertPreview()" /></label>
+                <label class="flex items-center gap-1.5 font-black"><span>${t('الخلفية', 'Background')}</span><input id="cd-bg" type="color" value="${escapeHtml(c.bgColor || '#ffffff')}" oninput="state.certificate.bgColor=this.value;refreshCertPreview()" /></label>
+              </div>
+            </div>
+          ` : ''}
+
+          <button type="button" onclick="saveCertDesigner()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">💾 ${t('حفظ تصميم الشهادة + السحابة', 'Save Certificate Design & Sync')}</button>
         </div>
       `, 'max-w-3xl');
       setTimeout(refreshCertPreview, 60);
     }
 
-    function refreshCertPreview() {
-      const cfg = {
-        ...state.certificate,
-        titleAr: document.getElementById('cd-tar')?.value || state.certificate.titleAr,
-        titleEn: document.getElementById('cd-ten')?.value || state.certificate.titleEn,
-        bodyAr: document.getElementById('cd-bar')?.value || state.certificate.bodyAr,
-        bodyEn: document.getElementById('cd-ben')?.value || state.certificate.bodyEn,
-        borderColor: document.getElementById('cd-border')?.value || '#059669',
-        accentColor: document.getElementById('cd-accent')?.value || '#d97706',
-        bgColor: document.getElementById('cd-bg')?.value || '#ffffff'
+    function selectCertEditorElement(key) {
+      ui.certEditorActiveEl = key;
+      openCertDesignerModal();
+    }
+
+    function updateCertActiveLayout(prop, val) {
+      state.certificate = getCertConfigWithDefaults(state.certificate);
+      const key = ui.certEditorActiveEl || 'studentName';
+      if (!state.certificate.layout[key]) return;
+      state.certificate.layout[key][prop] = prop === 'color' ? val : Number(val);
+      const readout = document.getElementById(`cd-val-${prop}`);
+      if (readout) readout.textContent = val;
+      refreshCertPreview();
+    }
+
+    function handleCertTemplateUpload(input) {
+      const f = input?.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = 1000;
+          c.height = 700;
+          c.getContext('2d').drawImage(img, 0, 0, 1000, 700);
+          state.certificate = getCertConfigWithDefaults(state.certificate);
+          state.certificate.bgTemplateUrl = c.toDataURL('image/jpeg', 0.82);
+          state.certificate.showDefaultTexts = false;
+          showToast(tPlain('تم رفع قالب Canva وإخفاء النصوص الافتراضية تلقائياً 🎨 (اضغط حفظ لتثبيته)', 'Canva template uploaded & legacy texts hidden 🎨'), 'success');
+          openCertDesignerModal();
+        };
+        img.onerror = () => showToast(tPlain('تعذّر قراءة صورة القالب', 'Could not read template image'), 'error');
+        img.src = e.target.result;
       };
-      drawCertificateOnCanvas(document.getElementById('cert-preview-canvas'), 'أحمد محمد', 'امتحان بايثون', 98, new Date().toLocaleDateString('ar-EG'), cfg);
+      r.readAsDataURL(f);
+      input.value = '';
+    }
+
+    function removeCertTemplate() {
+      state.certificate = getCertConfigWithDefaults(state.certificate);
+      state.certificate.bgTemplateUrl = '';
+      state.certificate.showDefaultTexts = true;
+      showToast(tPlain('تم حذف قالب الشهادة واستعادة التصميم الافتراضي', 'Template removed'), 'info');
+      openCertDesignerModal();
+    }
+
+    function resetCertLayout() {
+      state.certificate = getCertConfigWithDefaults(state.certificate);
+      state.certificate.layout = getDefaultCertLayout();
+      showToast(tPlain('تمت استعادة المواقع الافتراضية للعناصر ↺', 'Element positions reset ↺'), 'info');
+      openCertDesignerModal();
+    }
+
+    function refreshCertPreview() {
+      drawCertificateOnCanvas(
+        document.getElementById('cert-preview-canvas'),
+        'أحمد محمد علي',
+        'امتحان بايثون الشامل',
+        98,
+        new Date().toLocaleDateString('ar-EG'),
+        state.certificate
+      );
     }
 
     function handleCertSignatureUpload(input) {
@@ -2217,16 +3228,10 @@
     }
 
     function saveCertDesigner() {
-      state.certificate.titleAr = document.getElementById('cd-tar')?.value || state.certificate.titleAr;
-      state.certificate.titleEn = document.getElementById('cd-ten')?.value || state.certificate.titleEn;
-      state.certificate.bodyAr = document.getElementById('cd-bar')?.value || state.certificate.bodyAr;
-      state.certificate.bodyEn = document.getElementById('cd-ben')?.value || state.certificate.bodyEn;
-      state.certificate.borderColor = document.getElementById('cd-border')?.value || '#059669';
-      state.certificate.accentColor = document.getElementById('cd-accent')?.value || '#d97706';
-      state.certificate.bgColor = document.getElementById('cd-bg')?.value || '#ffffff';
+      state.certificate = getCertConfigWithDefaults(state.certificate);
       saveState();
       closeModal();
-      showToast(tPlain('تم حفظ تصميم الشهادة ☁️', 'Certificate saved ☁️'), 'success');
+      showToast(tPlain('تم حفظ تصميم الشهادة ومزامنته على السحابة ☁️', 'Certificate design saved & synced ☁️'), 'success');
     }
 
     function openAdminAccountsModal() {
@@ -2308,6 +3313,164 @@
       state.admins = state.admins.filter(x => x.id !== id);
       saveState();
       openAdminAccountsModal();
+    }
+
+    function getGradeUsageStats(gradeId) {
+      return {
+        students: (state.students || []).filter(s => s.grade === gradeId).length,
+        units: (state.units || []).filter(u => u.grade === gradeId).length,
+        lessons: (state.lessons || []).filter(l => l.grade === gradeId).length,
+        questions: (state.standaloneQuestions || []).filter(q => q.grade === gradeId).length,
+        exams: (state.standaloneExams || []).filter(e => e.grade === gradeId).length
+      };
+    }
+
+    function openGradeLevelsManagerModal() {
+      const list = getGradeLevels();
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-black text-sm">📚 ${t('إدارة الصفوف والمراحل الدراسية', 'Manage Grade Levels & Courses')}</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-4 text-xs">
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-2.5">
+            <h4 class="font-black text-emerald-700 dark:text-emerald-400">➕ ${t('إضافة صف أو كورس جديد', 'Add New Grade / Course')}</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="gl-new-ar" placeholder="${tAttr('الاسم بالعربي (مثلاً: الصف الثاني الثانوي)', 'Arabic Name')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+              <input id="gl-new-en" dir="ltr" placeholder="English Name (e.g. Sec 2)" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
+              <input id="gl-new-id" dir="ltr" placeholder="${tAttr('كود مختصر اختياري (مثلاً: s2)', 'Short Code (e.g. s2)')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono font-bold" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="addGradeLevel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">➕ ${t('إضافة وحفظ على السحابة', 'Add & Sync')}</button>
+              <button type="button" onclick="resetDefaultGradeLevels()" class="px-4 py-2 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-black">↺ ${t('استعادة الصفوف الافتراضية', 'Restore Defaults')}</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${list.map((g, idx) => {
+              const st = getGradeUsageStats(g.id);
+              const totalLinked = st.students + st.units + st.lessons + st.questions + st.exams;
+              return `
+                <div class="p-3 rounded-2xl border space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-black" dir="ltr">${escapeHtml(g.id)}</span>
+                      <span class="text-[10px] font-bold text-slate-500">👥 ${st.students} • 📚 ${st.lessons} • 🗃️ ${st.questions} • 🏆 ${st.exams}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="moveGradeLevel('${escapeHtml(g.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30 font-black">⬆️</button>
+                      <button type="button" onclick="moveGradeLevel('${escapeHtml(g.id)}', 1)" ${idx === list.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30 font-black">⬇️</button>
+                      <button type="button" onclick="updateGradeLevel('${escapeHtml(g.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black">💾</button>
+                      <button type="button" onclick="deleteGradeLevel('${escapeHtml(g.id)}')" title="${totalLinked ? tAttr('يحتوي على بيانات مرتبطة', 'Has linked data') : tAttr('حذف', 'Delete')}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-black">🗑️</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input id="gl-ar-${escapeHtml(g.id)}" value="${escapeHtml(g.ar)}" class="px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+                    <input id="gl-en-${escapeHtml(g.id)}" dir="ltr" value="${escapeHtml(g.en)}" class="px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function addGradeLevel() {
+      const ar = (document.getElementById('gl-new-ar')?.value || '').trim();
+      const en = (document.getElementById('gl-new-en')?.value || '').trim() || ar;
+      let rawId = (document.getElementById('gl-new-id')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (!ar) return showToast(tPlain('أدخل اسم الصف بالعربي أولاً', 'Enter grade Arabic name first'), 'warning');
+      if (!Array.isArray(state.gradeLevels) || !state.gradeLevels.length) {
+        state.gradeLevels = DEFAULT_GRADES.map(g => ({ ...g }));
+      }
+      if (!rawId) rawId = 'g_' + Date.now().toString(36).slice(-4);
+      if (state.gradeLevels.some(g => g.id === rawId)) {
+        return showToast(tPlain('هذا الكود مستخدم بالفعل — اختر كوداً آخر', 'This code is already used — choose another'), 'warning');
+      }
+      state.gradeLevels.push({ id: rawId, ar, en });
+      saveState();
+      showToast(tPlain('تمت إضافة الصف الجديد ومزامنته ☁️', 'New grade added & synced ☁️'), 'success');
+      renderApp();
+      openGradeLevelsManagerModal();
+    }
+
+    function updateGradeLevel(gradeId) {
+      if (!Array.isArray(state.gradeLevels) || !state.gradeLevels.length) {
+        state.gradeLevels = DEFAULT_GRADES.map(g => ({ ...g }));
+      }
+      const g = state.gradeLevels.find(x => x.id === gradeId);
+      if (!g) return;
+      const ar = (document.getElementById(`gl-ar-${gradeId}`)?.value || '').trim();
+      const en = (document.getElementById(`gl-en-${gradeId}`)?.value || '').trim();
+      if (!ar && !en) return showToast(tPlain('لا يمكن ترك اسم الصف فارغاً', 'Grade name cannot be empty'), 'warning');
+      g.ar = ar || en;
+      g.en = en || ar;
+      saveState();
+      showToast(tPlain('تم تحديث اسم الصف ☁️', 'Grade updated ☁️'), 'success');
+      renderApp();
+      openGradeLevelsManagerModal();
+    }
+
+    function moveGradeLevel(gradeId, dir) {
+      if (!Array.isArray(state.gradeLevels) || !state.gradeLevels.length) {
+        state.gradeLevels = DEFAULT_GRADES.map(g => ({ ...g }));
+      }
+      const idx = state.gradeLevels.findIndex(x => x.id === gradeId);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= state.gradeLevels.length) return;
+      [state.gradeLevels[idx], state.gradeLevels[target]] = [state.gradeLevels[target], state.gradeLevels[idx]];
+      saveState();
+      renderApp();
+      openGradeLevelsManagerModal();
+    }
+
+    function deleteGradeLevel(gradeId) {
+      if (!Array.isArray(state.gradeLevels) || !state.gradeLevels.length) {
+        state.gradeLevels = DEFAULT_GRADES.map(g => ({ ...g }));
+      }
+      if (state.gradeLevels.length <= 1) {
+        return showToast(tPlain('يجب أن يبقى صف دراسي واحد على الأقل في المنصة', 'At least one grade level must remain'), 'warning');
+      }
+      const g = state.gradeLevels.find(x => x.id === gradeId);
+      const st = getGradeUsageStats(gradeId);
+      const linked = st.students + st.units + st.lessons + st.questions + st.exams;
+      const msg = linked > 0
+        ? tPlain(
+            `⚠️ تنبيه حماية: الصف "${g?.ar || gradeId}" مرتبط به حالياً (${st.students} طالب، ${st.lessons} درس، ${st.questions} سؤال، ${st.exams} امتحان). هل أنت متأكد من حذفه من القوائم؟`,
+            `⚠️ Warning: "${g?.en || gradeId}" has linked records (${st.students} students, ${st.lessons} lessons, ${st.questions} questions, ${st.exams} exams). Remove it anyway?`
+          )
+        : tPlain(`حذف الصف "${g?.ar || gradeId}" من القوائم؟`, `Remove grade "${g?.en || gradeId}"?`);
+
+      openConfirmModal(msg, () => {
+        state.gradeLevels = state.gradeLevels.filter(x => x.id !== gradeId);
+        if (ui.curriculumGrade === gradeId) ui.curriculumGrade = getGradeLevels()[0].id;
+        if (ui.studentGradeFilter === gradeId) ui.studentGradeFilter = 'all';
+        if (ui.waGradeFilter === gradeId) ui.waGradeFilter = 'all';
+        if (ui.qbankGrade === gradeId) ui.qbankGrade = 'all';
+        if (ui.gradesFilterGrade === gradeId) ui.gradesFilterGrade = 'all';
+        saveState();
+        showToast(tPlain('تم حذف الصف من القوائم ☁️', 'Grade removed ☁️'), 'info');
+        renderApp();
+        openGradeLevelsManagerModal();
+      });
+    }
+
+    function resetDefaultGradeLevels() {
+      openConfirmModal(
+        tPlain('استعادة جميع الصفوف الافتراضية السبعة (مع الإبقاء على أي صفوف إضافية أضفتها)؟', 'Restore all 7 default grades (keeping your custom ones)?'),
+        () => {
+          if (!Array.isArray(state.gradeLevels)) state.gradeLevels = [];
+          DEFAULT_GRADES.forEach(defG => {
+            if (!state.gradeLevels.some(x => x.id === defG.id)) {
+              state.gradeLevels.push({ ...defG });
+            }
+          });
+          saveState();
+          showToast(tPlain('تمت استعادة الصفوف الافتراضية ↺', 'Default grades restored ↺'), 'success');
+          renderApp();
+          openGradeLevelsManagerModal();
+        }
+      );
     }
 
     function saveBrandingSettings() {
@@ -2607,7 +3770,7 @@
                   <span class="px-3 py-1.5 rounded-xl bg-white/15">🎓 ${t('شهادات موقّعة', 'Signed Certificates')}</span>
                 </div>
                 <div>
-                  <button type="button" onclick="launchWhatsApp('${escapeHtml(b.whatsappPhone || '')}','${tAttr('السلام عليكم مستر إسلام، أريد الاستفسار عن الاشتراك في المنصة 🌟', 'Hello Mr Eslam, I would like to book my spot 🌟')}')" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs sm:text-sm shadow-lg transition">
+                  <button type="button" onclick="launchWhatsApp('${escapeJsAttr(b.whatsappPhone || '')}','${escapeJsAttr(tPlain('السلام عليكم مستر إسلام، أريد الاستفسار عن الاشتراك في المنصة 🌟', 'Hello Mr Eslam, I would like to book my spot 🌟'))}')" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs sm:text-sm shadow-lg transition">
                     💬 ${t('احجز مكانك الآن عبر واتساب', 'Book Your Spot via WhatsApp')}
                   </button>
                 </div>
@@ -2655,11 +3818,32 @@
           </div>
           ${qs.map((q, idx) => {
             const saved = draft[q.id] || '';
-            if (String(q.type || 'MCQ').toUpperCase() === 'ESSAY') {
+            const qType = getQuestionType(q);
+            if (qType === 'ESSAY') {
               return `
                 <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border space-y-2">
                   <p class="text-sm font-black">${idx + 1}. ${t(q.questionAr, q.questionEn)}</p>
                   <textarea id="essay-input-${escapeHtml(q.id)}" rows="3" oninput="saveExamAnswerDraft('${escapeHtml(examEntity.id)}','${escapeHtml(q.id)}',this.value)" placeholder="${tAttr('اكتب إجابتك هنا...', 'Write your answer here...')}" class="w-full p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(saved)}</textarea>
+                </div>`;
+            }
+            if (qType === 'TF') {
+              const tfChoices = [
+                { L: 'A', ar: (q.options && q.options[0]) || 'صح', en: (q.optionsEn && q.optionsEn[0]) || 'True', icon: '✅' },
+                { L: 'B', ar: (q.options && q.options[1]) || 'خطأ', en: (q.optionsEn && q.optionsEn[1]) || 'False', icon: '❌' }
+              ];
+              return `
+                <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border space-y-2.5">
+                  <p class="text-sm font-black">${idx + 1}. ${t(q.questionAr, q.questionEn)}</p>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    ${tfChoices.map(ch => {
+                      const checked = saved.toUpperCase() === ch.L;
+                      return `
+                        <label class="flex items-center justify-center gap-2 p-3.5 rounded-2xl border cursor-pointer transition ${checked ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}">
+                          <input type="radio" name="q_${escapeHtml(q.id)}" value="${ch.L}" ${checked ? 'checked' : ''} onchange="saveExamAnswerDraft('${escapeHtml(examEntity.id)}','${escapeHtml(q.id)}','${ch.L}');renderApp();" class="accent-emerald-600" />
+                          <span class="text-sm font-black">${ch.icon} ${t(ch.ar, ch.en)}</span>
+                        </label>`;
+                    }).join('')}
+                  </div>
                 </div>`;
             }
             const letters = ['A', 'B', 'C', 'D'];
@@ -2890,6 +4074,7 @@
     // ---- ADMIN TABS ----
     function renderAdminStudentsTab() {
       const q = (ui.studentSearch || '').trim().toLowerCase();
+      const groups = state.groups || [];
       const filtered = (state.students || []).filter(st => {
         if (ui.studentStatusFilter === 'archived') {
           if (!st.archived) return false;
@@ -2900,6 +4085,8 @@
           if (ui.studentStatusFilter === 'disabled' && !st.disabled) return false;
         }
         if (ui.studentGradeFilter !== 'all' && st.grade !== ui.studentGradeFilter) return false;
+        if (ui.studentGroupFilter === 'none' && st.groupId) return false;
+        if (ui.studentGroupFilter !== 'all' && ui.studentGroupFilter !== 'none' && (st.groupId || '') !== ui.studentGroupFilter) return false;
         if (q && !(st.name || '').toLowerCase().includes(q) && !(st.username || '').toLowerCase().includes(q) && !(st.phone || '').includes(q)) return false;
         return true;
       });
@@ -2910,6 +4097,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-black">⚡ ${t('مولّد حسابات الطلاب السريع', 'Quick Student Account Generator')}</h3>
               <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="openGroupsManagerModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">🗂️ ${t('إدارة المجموعات', 'Manage Groups')} (${groups.length})</button>
                 <label class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black cursor-pointer">
                   📥 ${t('رفع ملف واحد (Excel / CSV / TXT)', 'Import Single File')}
                   <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="handleStudentFileImport(this)" class="hidden" />
@@ -2918,9 +4106,13 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
               <select id="gen-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-                ${GRADES.map(g => `<option value="${g.id}">${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                ${getGradeLevels().map(g => `<option value="${g.id}">${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              </select>
+              <select id="gen-group" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                <option value="">🗂️ ${tAttr('بدون مجموعة', 'No Group')}</option>
+                ${groups.map(grp => `<option value="${grp.id}">${escapeHtml(grp.name)}</option>`).join('')}
               </select>
               <input id="gen-prefix" dir="ltr" value="ict" placeholder="Prefix" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
               <input id="gen-days" type="number" min="0" value="30" placeholder="${tAttr('الصلاحية بالأيام (0=مفتوح)', 'Days (0=unlimited)')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
@@ -2947,7 +4139,12 @@
               </select>
               <select onchange="ui.studentGradeFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
                 <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
-                ${GRADES.map(g => `<option value="${g.id}" ${ui.studentGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                ${getGradeLevels().map(g => `<option value="${g.id}" ${ui.studentGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              </select>
+              <select onchange="ui.studentGroupFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                <option value="all" ${ui.studentGroupFilter === 'all' ? 'selected' : ''}>🗂️ ${tAttr('كل المجموعات', 'All Groups')}</option>
+                <option value="none" ${ui.studentGroupFilter === 'none' ? 'selected' : ''}>— ${tAttr('بدون مجموعة', 'Ungrouped')}</option>
+                ${groups.map(grp => `<option value="${grp.id}" ${ui.studentGroupFilter === grp.id ? 'selected' : ''}>${escapeHtml(grp.name)} (${getGroupStudentCount(grp.id)})</option>`).join('')}
               </select>
               <input value="${escapeHtml(ui.studentSearch)}" oninput="ui.studentSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث بالاسم أو اليوزر أو الرقم...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
@@ -2955,13 +4152,24 @@
             <div class="space-y-2">
               ${filtered.length ? filtered.map(st => {
                 const exp = isStudentExpired(st);
+                const grpName = getGroupNameById(st.groupId);
                 return `
                   <div class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="space-y-0.5">
-                      <p class="font-black">${escapeHtml(st.name)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(st.grade))}</span> ${st.archived ? '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">📦</span>' : st.disabled ? '<span class="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-700">⛔</span>' : exp ? '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">⏳</span>' : ''}</p>
+                      <p class="font-black flex flex-wrap items-center gap-1">
+                        <span>${escapeHtml(st.name)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(st.grade))}</span>
+                        ${grpName ? `<span class="text-[10px] px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">🗂️ ${escapeHtml(grpName)}</span>` : ''}
+                        ${st.archived ? '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">📦</span>' : st.disabled ? '<span class="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-700">⛔</span>' : exp ? '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">⏳</span>' : ''}
+                      </p>
                       <p class="font-mono text-[11px] text-slate-500" dir="ltr">👤 ${escapeHtml(st.username)} / ${escapeHtml(st.password)} ${st.phone ? `| 📱 ${escapeHtml(st.phone)}` : ''} ${st.parentPhone ? `| 👨‍👩‍👧 ${escapeHtml(st.parentPhone)}` : ''}</p>
                     </div>
-                    <div class="flex flex-wrap gap-1">
+                    <div class="flex flex-wrap items-center gap-1">
+                      ${groups.length ? `
+                        <select onchange="moveStudentToGroup('${st.id}', this.value)" title="${tAttr('نقل لمجموعة أخرى', 'Move to group')}" class="px-2 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 text-[11px] font-bold max-w-[140px]">
+                          <option value="">🗂️ ${tAttr('بدون مجموعة', 'No Group')}</option>
+                          ${groups.map(grp => `<option value="${grp.id}" ${(st.groupId || '') === grp.id ? 'selected' : ''}>${escapeHtml(grp.name)}</option>`).join('')}
+                        </select>` : ''}
                       <button type="button" onclick="sendStudentWhatsAppById('${st.id}','student','login')" title="${tAttr('إرسال واتساب', 'WhatsApp')}" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-black">📲</button>
                       <button type="button" onclick="openEditStudentModal('${st.id}')" title="${tAttr('تعديل', 'Edit')}" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
                       <button type="button" onclick="openRenewStudentModal('${st.id}')" title="${tAttr('تجديد', 'Renew')}" class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 font-black">⏳</button>
@@ -2977,13 +4185,9 @@
     }
 
     function renderAdminWhatsAppTab() {
-      const q = (ui.waSearch || '').trim().toLowerCase();
-      const list = (state.students || []).filter(st => {
-        if (st.archived) return false;
-        if (ui.waGradeFilter !== 'all' && st.grade !== ui.waGradeFilter) return false;
-        if (q && !(st.name || '').toLowerCase().includes(q) && !(st.phone || '').includes(q) && !(st.parentPhone || '').includes(q) && !(st.username || '').toLowerCase().includes(q)) return false;
-        return true;
-      });
+      const groups = state.groups || [];
+      const list = getFilteredWhatsAppStudents();
+      const sentCount = list.filter(st => st.waSent).length;
 
       return `
         <div class="space-y-4">
@@ -2991,7 +4195,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-sm font-black text-emerald-700 dark:text-emerald-400">💬 ${t('مركز الواتساب المستقل (بدون ليميت وبدون سيرفر)', 'Dedicated WhatsApp Center (Free & Unlimited)')}</h3>
-                <p class="text-[11px] font-bold text-slate-500 mt-0.5">${t('على الموبايل يفتح تطبيق WhatsApp Business مباشرة بالرقم والرسالة جاهزة — وعلى الكمبيوتر يعيد استخدام نفس تبويب WhatsApp Web المفتوح تلقائياً!', 'On mobile opens WhatsApp Business app directly — on desktop reuses the same open WhatsApp Web tab!')}</p>
+                <p class="text-[11px] font-bold text-slate-500 mt-0.5">${t('على الموبايل يفتح تطبيق WhatsApp Business مباشرة بالرقم والرسالة جاهزة — وعلى الكمبيوتر يفتح تطبيق واتساب فوراً بدون فتح تبويبات متكررة!', 'On mobile opens WhatsApp Business app directly — on desktop uses native WhatsApp app!')}</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
                 <span class="px-2 text-slate-500">📱 ${t('تطبيق الموبايل:', 'Mobile App:')}</span>
@@ -3006,10 +4210,17 @@
               </div>
             </div>
 
-            <div class="flex flex-wrap gap-2 text-xs font-black">
-              <button type="button" onclick="ui.waMsgMode='login';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'login' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">🔑 ${t('بيانات الدخول', 'Login Info')}</button>
-              <button type="button" onclick="ui.waMsgMode='parent';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'parent' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">👨‍👩‍👧 ${t('تقرير ولي الأمر', 'Parent Report')}</button>
-              <button type="button" onclick="ui.waMsgMode='custom';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'custom' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">✏️ ${t('رسالة مخصصة', 'Custom Message')}</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="ui.waMsgMode='login';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'login' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">🔑 ${t('بيانات الدخول', 'Login Info')}</button>
+                <button type="button" onclick="ui.waMsgMode='parent';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'parent' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">👨‍👩‍👧 ${t('تقرير ولي الأمر', 'Parent Report')}</button>
+                <button type="button" onclick="ui.waMsgMode='custom';renderApp();" class="px-3.5 py-2 rounded-xl ${ui.waMsgMode === 'custom' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">✏️ ${t('رسالة مخصصة', 'Custom Message')}</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">✅ ${t('تم الإرسال:', 'Sent:')} ${sentCount} / ${list.length}</span>
+                <button type="button" onclick="resetWaSentForCurrentFilter()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200">↺ ${t('تصفير علامات الإرسال', 'Reset Sent')}</button>
+                <button type="button" onclick="openGroupsManagerModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white">🗂️ ${t('المجموعات', 'Groups')}</button>
+              </div>
             </div>
 
             ${ui.waMsgMode === 'custom' ? `
@@ -3017,32 +4228,49 @@
             ` : ''}
 
             <div class="flex flex-wrap gap-2 text-xs">
+              <select onchange="ui.waGroupFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                <option value="all" ${ui.waGroupFilter === 'all' ? 'selected' : ''}>🗂️ ${tAttr('كل المجموعات', 'All Groups')}</option>
+                <option value="none" ${ui.waGroupFilter === 'none' ? 'selected' : ''}>— ${tAttr('بدون مجموعة', 'Ungrouped')}</option>
+                ${groups.map(grp => `<option value="${grp.id}" ${ui.waGroupFilter === grp.id ? 'selected' : ''}>${escapeHtml(grp.name)} (${getGroupStudentCount(grp.id)})</option>`).join('')}
+              </select>
               <select onchange="ui.waGradeFilter=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
                 <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
-                ${GRADES.map(g => `<option value="${g.id}" ${ui.waGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                ${getGradeLevels().map(g => `<option value="${g.id}" ${ui.waGradeFilter === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
               </select>
               <input value="${escapeHtml(ui.waSearch)}" oninput="ui.waSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث بالاسم أو الرقم...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
             </div>
 
             <div class="space-y-2">
-              ${list.length ? list.map(st => `
-                <div class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <p class="font-black">${escapeHtml(st.name)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(st.grade))}</span></p>
-                    <p class="font-mono text-[11px] text-slate-500" dir="ltr">📱 ${escapeHtml(st.phone || '—')} | 👨‍👩‍👧 ${escapeHtml(st.parentPhone || '—')}</p>
-                  </div>
-                  <div class="flex flex-wrap gap-1.5">
-                    ${st.phone ? `<button type="button" onclick="sendStudentWhatsAppById('${st.id}','student','${ui.waMsgMode}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📲 ${t('للطالب', 'Student')}</button>` : ''}
-                    ${st.parentPhone ? `<button type="button" onclick="sendStudentWhatsAppById('${st.id}','parent','${ui.waMsgMode}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black">👨‍👩‍👧 ${t('لولي الأمر', 'Parent')}</button>` : ''}
-                    <button type="button" onclick="copyStudentWhatsAppById('${st.id}','${ui.waMsgMode}')" title="${tAttr('نسخ الرسالة', 'Copy Message')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">📋</button>
-                  </div>
-                </div>`).join('') : `<p class="p-8 text-center text-slate-400 font-bold">${t('لا يوجد طلاب في هذه القائمة.', 'No students found.')}</p>`}
+              ${list.length ? list.map(st => {
+                const grpName = getGroupNameById(st.groupId);
+                return `
+                  <div class="p-3.5 rounded-2xl border ${st.waSent ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20' : ''} flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p class="font-black flex flex-wrap items-center gap-1.5">
+                        <span>${escapeHtml(st.name)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(st.grade))}</span>
+                        ${grpName ? `<span class="text-[10px] px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">🗂️ ${escapeHtml(grpName)}</span>` : ''}
+                        <button type="button" onclick="toggleStudentWaSent('${st.id}')" title="${tAttr('تغيير حالة الإرسال يدوياً', 'Toggle sent status')}" class="text-[10px] px-2 py-0.5 rounded font-black ${st.waSent ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${st.waSent ? '✅ ' + t('تم الإرسال', 'Sent') : '⏳ ' + t('لم يُرسل', 'Pending')}</button>
+                      </p>
+                      <p class="font-mono text-[11px] text-slate-500 mt-0.5" dir="ltr">📱 ${escapeHtml(st.phone || '—')} | 👨‍👩‍👧 ${escapeHtml(st.parentPhone || '—')}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${st.phone ? `<button type="button" onclick="sendStudentWhatsAppById('${st.id}','student','${ui.waMsgMode}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📲 ${t('للطالب', 'Student')}</button>` : ''}
+                      ${st.parentPhone ? `<button type="button" onclick="sendStudentWhatsAppById('${st.id}','parent','${ui.waMsgMode}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black">👨‍👩‍👧 ${t('لولي الأمر', 'Parent')}</button>` : ''}
+                      <button type="button" onclick="copyStudentWhatsAppById('${st.id}','${ui.waMsgMode}')" title="${tAttr('نسخ الرسالة', 'Copy Message')}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">📋</button>
+                    </div>
+                  </div>`;
+              }).join('') : `<p class="p-8 text-center text-slate-400 font-bold">${t('لا يوجد طلاب في هذه القائمة.', 'No students found.')}</p>`}
             </div>
           </div>
         </div>`;
     }
 
     function renderAdminCurriculumTab() {
+      const gradeLevels = getGradeLevels();
+      if (!gradeLevels.some(g => g.id === ui.curriculumGrade) && gradeLevels.length) {
+        ui.curriculumGrade = gradeLevels[0].id;
+      }
       const gUnits = (state.units || []).filter(u => u.grade === ui.curriculumGrade);
       return `
         <div class="space-y-5">
@@ -3050,7 +4278,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <select onchange="ui.curriculumGrade=this.value;renderApp();" class="px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 text-xs font-black">
-                  ${GRADES.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                  ${gradeLevels.map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
                 </select>
                 <button type="button" onclick="addNewUnitPrompt()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">➕ ${t('إضافة وحدة', 'Add Unit')}</button>
                 <button type="button" onclick="openImportJsonModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black">📦 ${t('استيراد JSON', 'Import JSON')}</button>
@@ -3063,6 +4291,7 @@
                   <option value="exam" ${ui.selectedPromptType === 'exam' ? 'selected' : ''}>🏆 ${tAttr('امتحان معتمد 20/20/20/40', 'Certified Exam')}</option>
                 </select>
                 <button type="button" onclick="copySelectedPreparationPrompt()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-black">📋 ${t('نسخ برومبت تحضير', 'Copy Prompt')}</button>
+                <button type="button" onclick="openPromptEditorModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black">✏️ ${t('تعديل البرومبت', 'Edit Prompt')}</button>
               </div>
             </div>
 
@@ -3109,7 +4338,7 @@
       const filteredStandalone = standaloneQs.filter(q => {
         if (ui.qbankGrade !== 'all' && q.grade !== ui.qbankGrade) return false;
         if (ui.qbankCategory !== 'all' && (q.category || '') !== ui.qbankCategory) return false;
-        if (ui.qbankType !== 'all' && q.type !== ui.qbankType) return false;
+        if (ui.qbankType !== 'all' && getQuestionType(q) !== ui.qbankType) return false;
         if (ui.qbankDifficulty !== 'all' && (q.difficulty || 'medium') !== ui.qbankDifficulty) return false;
         if (qSearch && !(q.questionAr || '').toLowerCase().includes(qSearch) && !(q.questionEn || '').toLowerCase().includes(qSearch)) return false;
         return true;
@@ -3117,7 +4346,7 @@
 
       const filteredLessonQs = lessonQs.filter(q => {
         if (ui.qbankGrade !== 'all' && q.grade !== ui.qbankGrade) return false;
-        if (ui.qbankType !== 'all' && q.type !== ui.qbankType) return false;
+        if (ui.qbankType !== 'all' && getQuestionType(q) !== ui.qbankType) return false;
         if (qSearch && !(q.questionAr || '').toLowerCase().includes(qSearch) && !(q.questionEn || '').toLowerCase().includes(qSearch)) return false;
         return true;
       });
@@ -3133,30 +4362,48 @@
               </div>
               <div class="flex flex-wrap gap-1.5 text-xs font-black">
                 <button type="button" onclick="openStandaloneQuestionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white">➕ ${t('سؤال منفصل', 'New Question')}</button>
-                <button type="button" onclick="openImportStandaloneQuestionsModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white">📥 ${t('استيراد JSON', 'Import JSON')}</button>
+                <button type="button" onclick="openImportStandaloneQuestionsModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white">📥 ${t('استيراد أسئلة للبنك', 'Import to Bank')}</button>
+                <button type="button" onclick="openImportStandaloneExamModal()" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white">📄 ${t('استيراد امتحان جاهز JSON', 'Import Standalone Exam')}</button>
                 <button type="button" onclick="openGenerateExamModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950">⚡ ${t('توليد امتحان منفصل', 'Generate Exam')}</button>
               </div>
             </div>
 
+            ${(ui.selectedBankQuestionIds && ui.selectedBankQuestionIds.length) ? `
+              <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-black text-emerald-800 dark:text-emerald-300">☑️ ${t('تم تحديد', 'Selected:')} ${ui.selectedBankQuestionIds.length} ${t('سؤال', 'questions')}</span>
+                <div class="flex gap-2">
+                  <button type="button" onclick="openCreateExamFromSelectedModal()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white font-black">🏆 ${t('إنشاء امتحان من المحدد', 'Create Exam from Selected')}</button>
+                  <button type="button" onclick="clearSelectedBankQuestions()" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-black">✕ ${t('مسح التحديد', 'Clear')}</button>
+                </div>
+              </div>
+            ` : ''}
+
             ${ui.qbankSubTab === 'exams' ? `
               <div class="space-y-2.5">
-                ${standaloneExams.length ? standaloneExams.map(ex => `
+                ${standaloneExams.length ? standaloneExams.map(ex => {
+                  const qs = ex.questions || [];
+                  const mcqN = qs.filter(q => getQuestionType(q) === 'MCQ').length;
+                  const tfN = qs.filter(q => getQuestionType(q) === 'TF').length;
+                  const essayN = qs.filter(q => getQuestionType(q) === 'ESSAY').length;
+                  return `
                   <div class="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <p class="font-black">🏆 ${t(ex.titleAr, ex.titleEn)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(ex.grade))}</span></p>
-                      <p class="text-[11px] text-slate-400">📝 ${(ex.questions || []).length} Qs • ⏱️ ${ex.examDurationMinutes || 0}m • ${ex.active !== false ? '✅ منشور للطلاب' : '⛔ مخفي'}</p>
+                      <p class="font-black">🏆 ${t(ex.titleAr, ex.titleEn)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(ex.grade))}</span> ${ex.certified ? '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">🎓</span>' : ''}</p>
+                      <p class="text-[11px] text-slate-400">📝 ${qs.length} Qs (MCQ: ${mcqN} • TF: ${tfN} • ESSAY: ${essayN}) • ⏱️ ${ex.examDurationMinutes || 0}m • ${ex.active !== false ? '✅ منشور للطلاب' : '⛔ مخفي'}</p>
                     </div>
-                    <div class="flex gap-1.5">
+                    <div class="flex flex-wrap gap-1.5">
+                      <button type="button" onclick="openEditStandaloneExamModal('${ex.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️ ${t('تعديل الامتحان', 'Edit Exam')}</button>
                       <button type="button" onclick="toggleStandaloneExamActive('${ex.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-black">${ex.active !== false ? '👁️ إخفاء' : '✅ نشر'}</button>
                       <button type="button" onclick="deleteStandaloneExam('${ex.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>
                     </div>
-                  </div>`).join('') : `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لم يتم إنشاء امتحانات منفصلة بعد — اضغط "⚡ توليد امتحان منفصل".', 'No standalone exams yet.')}</p>`}
+                  </div>`;
+                }).join('') : `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لم يتم إنشاء امتحانات منفصلة بعد — اضغط "📄 استيراد امتحان جاهز" أو "⚡ توليد امتحان منفصل".', 'No standalone exams yet.')}</p>`}
               </div>
             ` : `
               <div class="flex flex-wrap gap-2 text-xs">
                 <select onchange="ui.qbankGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
                   <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
-                  ${GRADES.map(g => `<option value="${g.id}" ${ui.qbankGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+                  ${getGradeLevels().map(g => `<option value="${g.id}" ${ui.qbankGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
                 </select>
                 ${ui.qbankSubTab === 'standalone' ? `
                   <select onchange="ui.qbankCategory=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
@@ -3165,19 +4412,25 @@
                   </select>` : ''}
                 <select onchange="ui.qbankType=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
                   <option value="all">${tAttr('كل الأنواع', 'All Types')}</option>
-                  <option value="MCQ" ${ui.qbankType === 'MCQ' ? 'selected' : ''}>MCQ</option>
-                  <option value="ESSAY" ${ui.qbankType === 'ESSAY' ? 'selected' : ''}>ESSAY</option>
+                  <option value="MCQ" ${ui.qbankType === 'MCQ' ? 'selected' : ''}>${tAttr('اختيارات (MCQ)', 'MCQ')}</option>
+                  <option value="TF" ${ui.qbankType === 'TF' ? 'selected' : ''}>${tAttr('صح وخطأ (TF)', 'True / False')}</option>
+                  <option value="ESSAY" ${ui.qbankType === 'ESSAY' ? 'selected' : ''}>${tAttr('مقالي (ESSAY)', 'ESSAY')}</option>
                 </select>
                 <input value="${escapeHtml(ui.qbankSearch)}" oninput="ui.qbankSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('ابحث في الأسئلة...', 'Search questions...')}" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
               </div>
 
               <div class="space-y-2">
-                ${(ui.qbankSubTab === 'standalone' ? filteredStandalone : filteredLessonQs).map(q => `
-                  <div class="p-3.5 rounded-2xl border flex flex-wrap items-start justify-between gap-2 text-xs">
+                ${(ui.qbankSubTab === 'standalone' ? filteredStandalone : filteredLessonQs).map(q => {
+                  const isSel = (ui.selectedBankQuestionIds || []).includes(q.id);
+                  return `
+                  <div class="p-3.5 rounded-2xl border ${isSel ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20' : ''} flex flex-wrap items-start justify-between gap-2 text-xs">
+                    <label class="pt-1 cursor-pointer">
+                      <input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleSelectBankQuestion('${escapeHtml(q.id)}')" class="accent-emerald-600 w-4 h-4" />
+                    </label>
                     <div class="space-y-1 flex-1">
                       <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
                         <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${escapeHtml(getGradeDisplayName(q.grade))}</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(q.type || 'MCQ')}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getQuestionTypeLabel(q))}</span>
                         <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(q.difficulty || 'medium')}</span>
                         ${q.category ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">${escapeHtml(q.category)}</span>` : ''}
                       </div>
@@ -3191,7 +4444,8 @@
                         : `<button type="button" onclick="openQuestionEditorModal('${q.lessonId}','${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
                            <button type="button" onclick="deleteQuestionFromBank('${q.lessonId}','${q.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-black">🗑️</button>`}
                     </div>
-                  </div>`).join('') || `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لا توجد أسئلة مطابقة.', 'No matching questions.')}</p>`}
+                  </div>`;
+                }).join('') || `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لا توجد أسئلة مطابقة.', 'No matching questions.')}</p>`}
               </div>
             `}
           </div>
@@ -3217,7 +4471,7 @@
           <div class="flex flex-wrap gap-2 text-xs">
             <select onchange="ui.gradesFilterGrade=this.value;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               <option value="all">${tAttr('كل المراحل', 'All Grades')}</option>
-              ${GRADES.map(g => `<option value="${g.id}" ${ui.gradesFilterGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+              ${getGradeLevels().map(g => `<option value="${g.id}" ${ui.gradesFilterGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
             </select>
             <input value="${escapeHtml(ui.gradesSearch)}" oninput="ui.gradesSearch=this.value;renderApp();" placeholder="🔍 ${tAttr('بحث باسم الطالب أو الامتحان...', 'Search...')}" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           </div>
@@ -3245,6 +4499,7 @@
             <h3 class="text-sm font-black">🎨 ${t('إعدادات هوية الأكاديمية', 'Academy Branding & Settings')}</h3>
             <div class="flex flex-wrap gap-1.5 font-black">
               ${ui.role === 'admin' ? `<button type="button" onclick="openAdminAccountsModal()" class="px-3 py-2 rounded-xl bg-indigo-600 text-white">👑 ${t('حسابي والأدمن المساعدين', 'My Account & Admins')}</button>` : ''}
+              <button type="button" onclick="openGradeLevelsManagerModal()" class="px-3 py-2 rounded-xl bg-teal-600 text-white">📚 ${t('إدارة الصفوف الدراسية', 'Manage Grades')}</button>
               <button type="button" onclick="openCertDesignerModal()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white">🎓 ${t('تصميم الشهادة وتوقيعي', 'Certificate')}</button>
               <button type="button" onclick="openFirebaseRulesModal()" class="px-3 py-2 rounded-xl bg-slate-800 text-white">🛡️ Firebase Rules</button>
               <button type="button" onclick="downloadFullBackup()" class="px-3 py-2 rounded-xl bg-sky-600 text-white">💾 ${t('نسخة احتياطية JSON', 'Backup JSON')}</button>
@@ -3359,19 +4614,28 @@
       enterStudentPreview, exitStudentPreview, pullStateFromCloud, pushStateToCloud,
       openStandaloneLabModal, switchStandaloneLab, runPythonLabCode, runWebLabCode,
       saveLabDraft, resetLabStarter, saveExamAnswerDraft, submitExam, retryExam, stopExamTimer,
-      launchWhatsApp, setWaAppMode, setWaDesktopMode, sendStudentWhatsAppById, copyStudentWhatsAppById,
+      launchWhatsApp, setWaAppMode, setWaDesktopMode, sendStudentWhatsAppById, toggleStudentWaSent, resetWaSentForCurrentFilter, copyStudentWhatsAppById,
       copyTextToClipboard,
+      openGroupsManagerModal, addStudentGroup, updateStudentGroup, deleteStudentGroup, moveStudentToGroup,
       generateStudents, handleStudentFileImport, toggleStudentArchived, toggleStudentDisabled,
       deleteStudent, openEditStudentModal, saveEditedStudent, openRenewStudentModal, exportStudentsExcel,
-      copySelectedPreparationPrompt, openImportJsonModal, loadJsonFileToTextarea, processImportedJson,
+      copySelectedPreparationPrompt, openPromptEditorModal, saveCustomPrompt, copyPromptFromEditor, resetCustomPrompt,
+      openImportJsonModal, loadJsonFileToTextarea, processImportedJson,
       addNewUnitPrompt, deleteUnit, deleteLesson, openLessonEditorModal, saveLessonFromModal,
       openStandaloneQuestionModal, saveStandaloneQuestion, deleteStandaloneQuestion,
       openImportStandaloneQuestionsModal, processImportStandaloneQuestions,
       openQuestionEditorModal, saveQuestionFromModal, deleteQuestionFromBank,
-      openGenerateExamModal, confirmGenerateExam, toggleStandaloneExamActive, deleteStandaloneExam,
-      openCertDesignerModal, refreshCertPreview, handleCertSignatureUpload, removeCertSignature, saveCertDesigner,
+      openGenerateExamModal, updateGenerateExamPoolStats, confirmGenerateExam,
+      openImportStandaloneExamModal, processImportStandaloneExam,
+      toggleSelectBankQuestion, clearSelectedBankQuestions, openCreateExamFromSelectedModal, confirmCreateExamFromSelected,
+      openEditStandaloneExamModal, saveStandaloneExamMeta, moveQuestionInStandaloneExam, deleteQuestionFromStandaloneExam,
+      openExamQuestionEditorModal, saveExamQuestionFromModal, openAddFromBankToExamModal, addSelectedBankQuestionsToExam,
+      toggleStandaloneExamActive, deleteStandaloneExam,
+      openCertDesignerModal, selectCertEditorElement, updateCertActiveLayout, handleCertTemplateUpload, removeCertTemplate, resetCertLayout,
+      refreshCertPreview, handleCertSignatureUpload, removeCertSignature, saveCertDesigner,
       openIssueCertificateModal, downloadCanvasAsPng,
       openAdminAccountsModal, saveSuperAdminCreds, addSubAdmin, toggleSubAdmin, deleteSubAdmin,
+      openGradeLevelsManagerModal, addGradeLevel, updateGradeLevel, moveGradeLevel, deleteGradeLevel, resetDefaultGradeLevels,
       saveBrandingSettings, uploadBrandingImage, downloadFullBackup, restoreFullBackup, openFirebaseRulesModal,
       openStudentGradesModal, openMistakeBankModal, openLeaderboardModal, exportGradesExcel,
       renderApp, saveSession
