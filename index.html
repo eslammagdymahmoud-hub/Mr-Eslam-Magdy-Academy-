@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -64,17 +64,30 @@
     const DEFAULT_FAVICON_DATA_URL = 'data:image/svg+xml,' + encodeURIComponent(DEFAULT_TAB_LOGO_SVG.replace(' class="w-full h-full"', ''));
 
     const DEFAULT_GRADES = [
-      { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Primary 4' },
-      { id: 'p5', ar: 'الصف الخامس الابتدائي', en: 'Primary 5' },
-      { id: 'p6', ar: 'الصف السادس الابتدائي', en: 'Primary 6' },
-      { id: 'm1', ar: 'الصف الأول الإعدادي', en: 'Prep 1' },
-      { id: 'm2', ar: 'الصف الثاني الإعدادي', en: 'Prep 2' },
-      { id: 'm3', ar: 'الصف الثالث الإعدادي', en: 'Prep 3' },
-      { id: 's1', ar: 'الصف الأول الثانوي', en: 'Sec 1' }
+      { id: 'p4', ar: 'الصف الرابع الابتدائي', en: 'Primary 4', defaultLabType: 'none' },
+      { id: 'p5', ar: 'الصف الخامس الابتدائي', en: 'Primary 5', defaultLabType: 'none' },
+      { id: 'p6', ar: 'الصف السادس الابتدائي', en: 'Primary 6', defaultLabType: 'HTML/CSS/JS' },
+      { id: 'm1', ar: 'الصف الأول الإعدادي', en: 'Prep 1', defaultLabType: 'Python 3' },
+      { id: 'm2', ar: 'الصف الثاني الإعدادي', en: 'Prep 2', defaultLabType: 'Python 3' },
+      { id: 'm3', ar: 'الصف الثالث الإعدادي', en: 'Prep 3', defaultLabType: 'Python 3' },
+      { id: 's1', ar: 'الصف الأول الثانوي', en: 'Sec 1', defaultLabType: 'Python 3' }
     ];
 
     function getGradeLevels() {
       return (Array.isArray(state.gradeLevels) && state.gradeLevels.length) ? state.gradeLevels : DEFAULT_GRADES;
+    }
+
+    function getDefaultLabTypeForGrade(gradeId) {
+      const g = getGradeLevels().find(x => x.id === gradeId);
+      if (g && g.defaultLabType) return g.defaultLabType;
+      const def = DEFAULT_GRADES.find(x => x.id === gradeId);
+      return def ? def.defaultLabType : 'Python 3';
+    }
+
+    function formatLabTypeLabel(labType) {
+      if (labType === 'none') return tPlain('🚫 بدون معمل', '🚫 No Lab');
+      if (labType === 'HTML/CSS/JS') return '🌐 HTML/CSS/JS';
+      return '🐍 Python 3';
     }
 
     const ADMIN_TABS = [
@@ -157,8 +170,8 @@
             examDurationMinutes: 10,
             labType: 'Python 3',
             certified: true,
-            content: '### ما هي لغة بايثون (Python)؟\nلغة برمجة عالية المستوى سهلة التعلم تُستخدم في **تطوير المواقع والذكاء الاصطناعي وتحليل البيانات**.\n- دالة `print()` تُستخدم لطباعة النصوص والنتائج.\n- المتغيرات تخزّن البيانات داخل الذاكرة.\n\n### مثال عملي سريع\nيمكنك تجربة كتابة `print("Hello ICT")` داخل تبويب **المعمل** وتشغيله فوراً!',
-            contentEn: '### What is Python?\nA high-level, beginner-friendly programming language used in **Web Development, AI, and Data Science**.\n- `print()` displays output on the screen.\n- Variables store values in memory.\n\n### Quick Example\nTry running `print("Hello ICT")` inside the **Code Lab** tab!',
+            content: '### ما هي لغة بايثون (Python)؟\nلغة برمجة عالية المستوى سهلة التعلم تُستخدم في **تطوير المواقع والذكاء الاصطناعي وتحليل البيانات**.\n- دالة `print()` تُستخدم لطباعة النصوص والنتائج.\n- المتغيرات تخزّن البيانات داخل الذاكرة.\n\n> مثال: يمكنك تجربة كتابة `print("Hello ICT")` داخل تبويب **المعمل** وتشغيله فوراً!\n\n### مقارنة أنواع البيانات الأساسية في بايثون\n| النوع | الاسم بالإنجليزية | مثال |\n| :--- | :--- | :--- |\n| نص | String | `"Eslam"` |\n| عدد صحيح | Integer | `15` |\n| عدد عشري | Float | `3.14` |\n| منطقي | Boolean | `True` / `False` |\n\n```python\nname = "Mr Eslam Academy"\nprint("Welcome to", name)\n```\n> ملاحظة: يمكنك نسخ الكود مباشرة من زر النسخ وتجربته في المعمل!',
+            contentEn: '### What is Python?\nA high-level, beginner-friendly programming language used in **Web Development, AI, and Data Science**.\n- `print()` displays output on the screen.\n- Variables store values in memory.\n\n> Example: Try running `print("Hello ICT")` inside the **Code Lab** tab!\n\n### Basic Data Types in Python\n| Type | Name | Example |\n| :--- | :--- | :--- |\n| Text | String | `"Eslam"` |\n| Whole Number | Integer | `15` |\n| Decimal | Float | `3.14` |\n| Logic | Boolean | `True` / `False` |\n\n```python\nname = "Mr Eslam Academy"\nprint("Welcome to", name)\n```\n> Note: Click Copy Code and test it directly in the Lab!',
             flashcards: 'Python : لغة برمجة عالية المستوى سهلة القراءة والتعلم\nprint() : دالة طباعة النصوص والنتائج على الشاشة\nVariable : مكان في الذاكرة لتخزين قيمة معينة',
             flashcardsEn: 'Python : High-level, easy-to-read programming language\nprint() : Built-in function to output text or values\nVariable : Named memory location used to store data',
             starterCode: '# جرّب تشغيل أول كود بايثون\nname = "Mr Eslam Academy"\nprint("Welcome to", name)\nfor i in range(1, 4):\n    print("Step", i)\n',
@@ -183,6 +196,7 @@
           {
             id: 'sq_demo_1',
             grade: 'm1',
+            unitId: 'u_demo_1',
             category: 'مراجعة عامة',
             type: 'MCQ',
             difficulty: 'easy',
@@ -249,11 +263,16 @@
       gradesFilterGrade: 'all',
       activeLessonId: null,
       activeStandaloneExamId: null,
+      activeUnitBankId: null,
+      unitBankMode: 'practice',
+      unitBankTypeFilter: 'all',
+      practiceAnswers: {},
       lessonTab: 'notes',
       studentLessonSearch: '',
       examSubmitted: false,
       examResult: null,
-      certEditorActiveEl: 'studentName'
+      certEditorActiveEl: 'studentName',
+      reportWrongOnly: false
     };
 
     // =========================================================================
@@ -308,6 +327,35 @@
     function getGradeDisplayName(gradeId) {
       const g = getGradeLevels().find(x => x.id === gradeId);
       return g ? tPlain(g.ar, g.en) : (gradeId || '');
+    }
+
+    function getUnitDisplayName(unitId) {
+      if (!unitId) return '';
+      const u = (state.units || []).find(x => x.id === unitId);
+      return u ? tPlain(u.titleAr, u.titleEn) : '';
+    }
+
+    function getUnitBankQuestions(unitId, typeFilter = 'all') {
+      const out = [];
+      const seen = new Set();
+      (state.standaloneQuestions || []).forEach(q => {
+        if (q.unitId === unitId && !seen.has(q.id)) {
+          seen.add(q.id);
+          out.push(q);
+        }
+      });
+      (state.lessons || []).filter(l => l.unitId === unitId).forEach(l => {
+        (l.questions || []).forEach(q => {
+          if (!seen.has(q.id)) {
+            seen.add(q.id);
+            out.push({ ...q, lessonTitle: tPlain(l.titleAr, l.titleEn) });
+          }
+        });
+      });
+      if (typeFilter && typeFilter !== 'all') {
+        return out.filter(q => getQuestionType(q) === typeFilter);
+      }
+      return out;
     }
 
     function normalizeArabicText(str) {
@@ -502,7 +550,8 @@
           previewGrade: ui.previewGrade,
           adminTab: ui.adminTab,
           activeLessonId: ui.activeLessonId,
-          activeStandaloneExamId: ui.activeStandaloneExamId
+          activeStandaloneExamId: ui.activeStandaloneExamId,
+          activeUnitBankId: ui.activeUnitBankId
         }));
       } catch {}
     }
@@ -517,6 +566,7 @@
         ui.adminTab = s.adminTab || 'students';
         ui.activeLessonId = s.activeLessonId || null;
         ui.activeStandaloneExamId = s.activeStandaloneExamId || null;
+        ui.activeUnitBankId = s.activeUnitBankId || null;
         if (s.role === 'subadmin' && s.adminUserId) {
           ui.adminUser = (state.admins || []).find(a => a.id === s.adminUserId && !a.disabled) || null;
           if (!ui.adminUser) ui.role = null;
@@ -545,7 +595,9 @@
         grades: Array.isArray(incoming.grades) ? incoming.grades : [],
         mistakes: (incoming.mistakes && typeof incoming.mistakes === 'object') ? incoming.mistakes : {},
         customPrompts: (incoming.customPrompts && typeof incoming.customPrompts === 'object') ? incoming.customPrompts : {},
-        gradeLevels: (Array.isArray(incoming.gradeLevels) && incoming.gradeLevels.length) ? incoming.gradeLevels : def.gradeLevels,
+        gradeLevels: (Array.isArray(incoming.gradeLevels) && incoming.gradeLevels.length)
+          ? incoming.gradeLevels.map(g => ({ ...g, defaultLabType: g.defaultLabType || getDefaultLabTypeForGrade(g.id) }))
+          : def.gradeLevels,
         groups: Array.isArray(incoming.groups) ? incoming.groups : []
       };
     }
@@ -717,6 +769,7 @@
       ui.studentId = st.id;
       ui.activeLessonId = null;
       ui.activeStandaloneExamId = null;
+      ui.activeUnitBankId = null;
       ui.examSubmitted = false;
       ui.examResult = null;
       saveSession();
@@ -733,6 +786,7 @@
       ui.previewGrade = null;
       ui.activeLessonId = null;
       ui.activeStandaloneExamId = null;
+      ui.activeUnitBankId = null;
       ui.examSubmitted = false;
       ui.examResult = null;
       saveSession();
@@ -745,6 +799,7 @@
       ui.studentId = '__preview__';
       ui.activeLessonId = null;
       ui.activeStandaloneExamId = null;
+      ui.activeUnitBankId = null;
       ui.examSubmitted = false;
       ui.examResult = null;
       saveSession();
@@ -757,6 +812,7 @@
       ui.studentId = null;
       ui.activeLessonId = null;
       ui.activeStandaloneExamId = null;
+      ui.activeUnitBankId = null;
       saveSession();
       renderApp();
     }
@@ -877,7 +933,7 @@
     }
 
     // =========================================================================
-    // 7. EXAM ENGINE, TIMERS, DRAFTS & GRADING
+    // 7. EXAM ENGINE, TIMERS, DRAFTS & GRADING (WITH DETAILED ANSWER LOG)
     // =========================================================================
     function getSavedTimersMap() {
       try { return JSON.parse(sessionStorage.getItem(SESSION_KEY_TIMERS) || '{}'); } catch { return {}; }
@@ -970,10 +1026,102 @@
       } catch {}
     }
 
+    function formatDisplayAnswerText(q, rawVal) {
+      const val = String(rawVal ?? '').trim();
+      if (!val) return '—';
+      const qType = getQuestionType(q);
+      if (qType === 'TF') {
+        const norm = normalizeTfAnswer(val);
+        return norm === 'B' ? tPlain('❌ خطأ (False)', '❌ False') : tPlain('✅ صح (True)', '✅ True');
+      }
+      if (qType === 'MCQ') {
+        const letters = ['A', 'B', 'C', 'D'];
+        const idx = letters.indexOf(val.toUpperCase());
+        if (idx >= 0) {
+          const optAr = (q.options && q.options[idx]) || '';
+          const optEn = (q.optionsEn && q.optionsEn[idx]) || '';
+          const txt = tPlain(optAr, optEn);
+          return txt ? `${letters[idx]} — ${txt}` : letters[idx];
+        }
+      }
+      return val;
+    }
+
+    function checkSingleQuestionAnswer(q, userAnsRaw) {
+      const userAns = String(userAnsRaw ?? '').trim();
+      const qType = getQuestionType(q);
+      if (qType === 'ESSAY') {
+        const norm = normalizeArabicText(userAns);
+        const normCorrectAr = normalizeArabicText(q.correctAnswer || '');
+        const normCorrectEn = normalizeArabicText(q.correctAnswerEn || '');
+        const kws = String(q.keywords || '').split(/[,،;\n]+/).map(k => normalizeArabicText(k)).filter(Boolean);
+        if (!norm) return false;
+        const matchesFullAnswer =
+          (normCorrectAr && (norm === normCorrectAr || norm.includes(normCorrectAr))) ||
+          (normCorrectEn && (norm === normCorrectEn || norm.includes(normCorrectEn)));
+        const matchesKeyword = kws.length > 0 && kws.some(k => norm.includes(k));
+        if (matchesFullAnswer || matchesKeyword) return true;
+        if (!normCorrectAr && !normCorrectEn && kws.length === 0) return norm.length >= 3;
+        return false;
+      }
+      if (qType === 'TF') {
+        return !!userAns && normalizeTfAnswer(userAns) === normalizeTfAnswer(q.correctAnswer || 'A');
+      }
+      return userAns.toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
+    }
+
+    function openUnitQuestionBank(unitId, mode = 'practice') {
+      stopExamTimer();
+      ui.activeUnitBankId = unitId;
+      ui.activeLessonId = null;
+      ui.activeStandaloneExamId = null;
+      ui.unitBankMode = mode;
+      ui.unitBankTypeFilter = 'all';
+      ui.practiceAnswers = {};
+      ui.examSubmitted = false;
+      ui.examResult = null;
+      saveSession();
+      renderApp();
+    }
+
+    function checkPracticeQuestion(qId, ansVal) {
+      const unitId = ui.activeUnitBankId;
+      if (!unitId) return;
+      const qs = getUnitBankQuestions(unitId, 'all');
+      const q = qs.find(x => x.id === qId);
+      if (!q) return;
+      const val = (ansVal !== undefined && ansVal !== null)
+        ? String(ansVal).trim()
+        : String(document.getElementById(`prac-essay-${qId}`)?.value || '').trim();
+      if (!val) return showToast(tPlain('اكتب أو اختر إجابة أولاً', 'Enter or choose an answer first'), 'warning');
+      const isCorrect = checkSingleQuestionAnswer(q, val);
+      ui.practiceAnswers[qId] = { val, isCorrect, checked: true };
+      renderApp();
+    }
+
+    function resetPracticeAnswers() {
+      ui.practiceAnswers = {};
+      renderApp();
+    }
+
     async function submitExam(examId, forceAuto = false, sourceType = 'lesson') {
-      const examEntity = sourceType === 'standalone'
-        ? (state.standaloneExams || []).find(e => e.id === examId)
-        : (state.lessons || []).find(l => l.id === examId);
+      let examEntity = null;
+      if (sourceType === 'standalone') {
+        examEntity = (state.standaloneExams || []).find(e => e.id === examId);
+      } else if (sourceType === 'unitbank') {
+        const u = (state.units || []).find(x => x.id === examId);
+        if (u) {
+          examEntity = {
+            id: `ub_${u.id}`,
+            titleAr: `بنك أسئلة: ${u.titleAr || ''}`,
+            titleEn: `Unit Bank: ${u.titleEn || u.titleAr || ''}`,
+            certified: false,
+            questions: getUnitBankQuestions(u.id, ui.unitBankTypeFilter)
+          };
+        }
+      } else {
+        examEntity = (state.lessons || []).find(l => l.id === examId);
+      }
       if (!examEntity) return;
       const qs = Array.isArray(examEntity.questions) ? examEntity.questions : [];
       if (!qs.length) return;
@@ -987,41 +1135,33 @@
       }
 
       stopExamTimer();
-      const draft = loadExamAnswersDraft(examId);
+      const draft = loadExamAnswersDraft(examEntity.id);
       let earned = 0;
       const details = [];
+      const savedDetails = [];
       const st = getActiveStudent();
 
       qs.forEach(q => {
         const domEssayEl = document.getElementById(`essay-input-${q.id}`);
         const userAns = String(domEssayEl ? domEssayEl.value : (draft[q.id] ?? '')).trim();
         const qType = getQuestionType(q);
-        let isCorrect = false;
-        if (qType === 'ESSAY') {
-          const norm = normalizeArabicText(userAns);
-          const normCorrectAr = normalizeArabicText(q.correctAnswer || '');
-          const normCorrectEn = normalizeArabicText(q.correctAnswerEn || '');
-          const kws = String(q.keywords || '').split(/[,،;\n]+/).map(k => normalizeArabicText(k)).filter(Boolean);
-
-          if (norm) {
-            const matchesFullAnswer =
-              (normCorrectAr && (norm === normCorrectAr || norm.includes(normCorrectAr))) ||
-              (normCorrectEn && (norm === normCorrectEn || norm.includes(normCorrectEn)));
-            const matchesKeyword = kws.length > 0 && kws.some(k => norm.includes(k));
-
-            if (matchesFullAnswer || matchesKeyword) {
-              isCorrect = true;
-            } else if (!normCorrectAr && !normCorrectEn && kws.length === 0) {
-              isCorrect = norm.length >= 3;
-            }
-          }
-        } else if (qType === 'TF') {
-          isCorrect = !!userAns && normalizeTfAnswer(userAns) === normalizeTfAnswer(q.correctAnswer || 'A');
-        } else {
-          isCorrect = userAns.toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
-        }
+        const isCorrect = checkSingleQuestionAnswer(q, userAns);
         if (isCorrect) earned++;
         details.push({ q, userAns, isCorrect });
+
+        savedDetails.push({
+          qId: q.id,
+          type: qType,
+          questionAr: q.questionAr || '',
+          questionEn: q.questionEn || '',
+          userAns,
+          userAnsDisplay: formatDisplayAnswerText(q, userAns),
+          correctAnswer: q.correctAnswer || '',
+          correctAnsDisplay: formatDisplayAnswerText(q, q.correctAnswer || ''),
+          isCorrect,
+          explanationAr: q.explanationAr || '',
+          explanationEn: q.explanationEn || ''
+        });
 
         if (!isCorrect && st && !st.isPreview) {
           if (!state.mistakes[st.id]) state.mistakes[st.id] = [];
@@ -1053,19 +1193,20 @@
           grade: st.grade,
           lessonId: examEntity.id,
           examType: sourceType,
-          lessonTitle: (sourceType === 'standalone' ? '🏆 ' : '') + (examEntity.titleAr || examEntity.titleEn),
+          lessonTitle: (sourceType === 'standalone' ? '🏆 ' : sourceType === 'unitbank' ? '🗃️ ' : '') + (examEntity.titleAr || examEntity.titleEn),
           score: earned,
           total: qs.length,
           percent,
           certified: !!examEntity.certified,
           date: new Date().toLocaleDateString('ar-EG'),
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          details: savedDetails
         });
         await saveState(true);
       }
 
-      clearExamTimerForLesson(examId);
-      clearExamAnswersDraft(examId);
+      clearExamTimerForLesson(examEntity.id);
+      clearExamAnswersDraft(examEntity.id);
       ui.examSubmitted = true;
       ui.examResult = { earned, total: qs.length, percent, details, certId, lessonTitle: tPlain(examEntity.titleAr, examEntity.titleEn), sourceType };
       renderApp();
@@ -1077,6 +1218,126 @@
       clearExamTimerForLesson(examId);
       clearExamAnswersDraft(examId);
       renderApp();
+    }
+
+    function buildGradeReportWhatsAppText(g) {
+      const details = Array.isArray(g.details) ? g.details : [];
+      const wrongs = details.filter(d => !d.isCorrect);
+      const lines = [
+        `السلام عليكم ولي أمر الطالب/ة ${g.studentName} 🌟`,
+        `تقرير امتحان من ${state.branding.academyName || 'Mr Eslam Academy'}:`,
+        `📝 الامتحان: ${g.lessonTitle}`,
+        `📊 النتيجة: ${g.score}/${g.total} (${g.percent}%)`,
+        `📅 التاريخ: ${g.date || ''}`
+      ];
+      if (details.length) {
+        lines.push(`✅ إجابات صحيحة: ${details.length - wrongs.length} | ❌ أخطاء: ${wrongs.length}`);
+        if (wrongs.length) {
+          lines.push('', '🔎 أهم الأسئلة التي تحتاج مراجعة:');
+          wrongs.slice(0, 5).forEach((w, idx) => {
+            lines.push(`${idx + 1}) ${w.questionAr || w.questionEn}`);
+            lines.push(`   • إجابة الطالب: ${w.userAnsDisplay || w.userAns || 'لم يجب'}`);
+            lines.push(`   • الصحيح: ${w.correctAnsDisplay || w.correctAnswer}`);
+          });
+          if (wrongs.length > 5) lines.push(`... و${wrongs.length - 5} أسئلة أخرى`);
+        } else {
+          lines.push('', '🏆 أداء ممتاز بدون أي أخطاء!');
+        }
+      }
+      return lines.join('\n');
+    }
+
+    function sendGradeReportToParentWhatsApp(gradeId) {
+      const g = (state.grades || []).find(x => x.id === gradeId);
+      if (!g) return;
+      const st = (state.students || []).find(s => s.id === g.studentId);
+      const phone = st ? (st.parentPhone || st.phone || '') : '';
+      if (!phone) return showToast(tPlain('لا يوجد رقم هاتف مسجل لهذا الطالب/ولي الأمر', 'No phone registered for this student/parent'), 'warning');
+      launchWhatsApp(phone, buildGradeReportWhatsAppText(g));
+    }
+
+    function copyGradeReportText(gradeId) {
+      const g = (state.grades || []).find(x => x.id === gradeId);
+      if (!g) return;
+      copyTextToClipboard(buildGradeReportWhatsAppText(g), false);
+    }
+
+    function toggleReportWrongOnly(gradeId) {
+      ui.reportWrongOnly = !ui.reportWrongOnly;
+      openGradeReportModal(gradeId, false);
+    }
+
+    function openGradeReportModal(gradeId, resetFilter = true) {
+      const g = (state.grades || []).find(x => x.id === gradeId);
+      if (!g) return;
+      if (resetFilter) ui.reportWrongOnly = false;
+      const allDetails = Array.isArray(g.details) ? g.details : [];
+      const correctCount = allDetails.filter(d => d.isCorrect).length;
+      const wrongCount = allDetails.filter(d => !d.isCorrect).length;
+      const shownDetails = ui.reportWrongOnly ? allDetails.filter(d => !d.isCorrect) : allDetails;
+
+      openModal(`
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-black text-sm">📋 ${t('التقرير التفصيلي للامتحان', 'Detailed Exam Report')}</h3>
+            <p class="text-[11px] font-bold text-slate-500">${escapeHtml(g.studentName)} — ${escapeHtml(g.lessonTitle)}</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-4 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800">
+              <p class="text-[10px] font-bold text-slate-500">${t('الدرجة', 'Score')}</p>
+              <p class="text-base font-black">${g.score}/${g.total}</p>
+            </div>
+            <div class="p-3 rounded-2xl ${g.percent >= 90 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : g.percent >= 60 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'}">
+              <p class="text-[10px] font-bold opacity-80">${t('النسبة', 'Percent')}</p>
+              <p class="text-base font-black">${g.percent}%</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <p class="text-[10px] font-bold">✅ ${t('صحيح', 'Correct')}</p>
+              <p class="text-base font-black">${allDetails.length ? correctCount : g.score}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+              <p class="text-[10px] font-bold">❌ ${t('أخطاء', 'Wrong')}</p>
+              <p class="text-base font-black">${allDetails.length ? wrongCount : (g.total - g.score)}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            ${allDetails.length ? `
+              <button type="button" onclick="toggleReportWrongOnly('${escapeHtml(g.id)}')" class="px-3.5 py-2 rounded-xl font-black transition ${ui.reportWrongOnly ? 'bg-rose-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-700'}">
+                ${ui.reportWrongOnly ? '👁️ ' + t('عرض كل الأسئلة', 'Show All Questions') : '❌ ' + t('عرض الأخطاء فقط', 'Wrong Answers Only') + ` (${wrongCount})`}
+              </button>
+            ` : '<span></span>'}
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="sendGradeReportToParentWhatsApp('${escapeHtml(g.id)}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📲 ${t('إرسال لولي الأمر', 'Send to Parent')}</button>
+              <button type="button" onclick="copyGradeReportText('${escapeHtml(g.id)}')" class="px-3 py-2 rounded-xl bg-slate-900 text-white font-black">📋 ${t('نسخ التقرير', 'Copy Report')}</button>
+            </div>
+          </div>
+
+          ${allDetails.length ? `
+            <div class="space-y-2.5">
+              ${shownDetails.length ? shownDetails.map((d, idx) => `
+                <div class="p-3.5 rounded-2xl border ${d.isCorrect ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-900 dark:bg-emerald-950/20' : 'border-rose-300 bg-rose-50/50 dark:border-rose-900 dark:bg-rose-950/20'} space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="font-black leading-snug">${idx + 1}. ${t(d.questionAr, d.questionEn)}</p>
+                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${d.isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${d.isCorrect ? '✅' : '❌'}</span>
+                  </div>
+                  <p class="font-bold">${t('إجابة الطالب:', 'Student Answer:')} <span class="${d.isCorrect ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${escapeHtml(d.userAnsDisplay || d.userAns || '—')}</span></p>
+                  ${!d.isCorrect ? `<p class="font-black text-emerald-700 dark:text-emerald-400">✔️ ${t('الإجابة الصحيحة:', 'Correct Answer:')} ${escapeHtml(d.correctAnsDisplay || d.correctAnswer || '—')}</p>` : ''}
+                  ${(d.explanationAr || d.explanationEn) ? `<p class="text-[11px] text-slate-600 dark:text-slate-300">💡 ${t(d.explanationAr, d.explanationEn)}</p>` : ''}
+                </div>
+              `).join('') : `<p class="p-6 text-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-black">🏆 ${t('ممتاز! لا توجد أي أخطاء في هذا الامتحان.', 'Awesome! Zero mistakes in this exam.')}</p>`}
+            </div>
+          ` : `
+            <div class="p-6 text-center rounded-2xl border bg-slate-50 dark:bg-slate-800/40 text-slate-500 font-bold space-y-1">
+              <p>ℹ️ ${t('هذا الامتحان تم حله قبل تفعيل ميزة حفظ تفاصيل الإجابات.', 'This exam was taken before detailed answer logging was enabled.')}</p>
+              <p class="text-[11px]">${t('أي امتحان جديد يحله الطالب من الآن فصاعداً سيظهر هنا سؤالاً بسؤال تلقائياً.', 'All new exams will automatically show question-by-question analytics here.')}</p>
+            </div>
+          `}
+        </div>
+      `, 'max-w-3xl');
     }
 
     // =========================================================================
@@ -1124,7 +1385,6 @@
         return;
       }
 
-      // On Desktop: use native WhatsApp Desktop app protocol (instant, zero new tabs/reloads)
       if (ui.waDesktopMode === 'app') {
         window.location.href = `whatsapp://send?phone=${phone}&text=${encoded}`;
         return;
@@ -1559,14 +1819,14 @@
     // =========================================================================
     // 10. CURRICULUM FACTORY, BILINGUAL PROMPTS & JSON IMPORT
     // =========================================================================
-    const PROMPT_BASE_RULES = `التزم بإخراج JSON صحيح نحوياً 100% فقط بدون أي كلام خارجه، وباللغتين العربية والإنجليزية بنسبة 100% (content + contentEn + flashcards + flashcardsEn + questionAr/En + options/optionsEn + explanationAr/En) حتى يعمل تبديل اللغة (عربي / EN / ع+EN) داخل منصة Mr Eslam Academy.`;
+    const PROMPT_BASE_RULES = `التزم بإخراج JSON صحيح نحوياً 100% فقط بدون أي كلام خارجه، وباللغتين العربية والإنجليزية بنسبة 100% (content + contentEn + flashcards + flashcardsEn + questionAr/En + options/optionsEn + explanationAr/En) حتى يعمل تبديل اللغة (عربي / EN / ع+EN) داخل منصة Mr Eslam Academy. استخدم داخل الشرح (content و contentEn) الجداول المقارنة بصيغة Markdown (| عمود 1 | عمود 2 |) وصناديق الأمثلة والملاحظات (بدء السطر بـ > مثال: أو > ملاحظة:) وصناديق الأكواد المنسّقة.`;
 
     function getDefaultPromptTemplate(type) {
       if (type === 'book') {
-        return `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nأخرج الكتاب/المنهج كاملاً بهذا الهيكل:\n{"grade":"{gradeCode}","units":[{"titleAr":"الوحدة الأولى: ...","titleEn":"Unit 1: ...","lessons":[{"titleAr":"الدرس الأول: ...","titleEn":"Lesson 1: ...","videoUrl":"","examDurationMinutes":15,"labType":"Python 3","certified":false,"content":"### بطاقة 1\\nشرح عربي...","contentEn":"### Card 1\\nEnglish explanation...","flashcards":"Term : التعريف بالعربي","flashcardsEn":"Term : English definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}]}]}`;
+        return `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\nنوع المعمل الافتراضي لهذه المرحلة: {defaultLabType}.\n{baseRules}\nأخرج الكتاب/المنهج كاملاً بهذا الهيكل:\n{"grade":"{gradeCode}","units":[{"titleAr":"الوحدة الأولى: ...","titleEn":"Unit 1: ...","lessons":[{"titleAr":"الدرس الأول: ...","titleEn":"Lesson 1: ...","videoUrl":"","examDurationMinutes":15,"labType":"{defaultLabType}","certified":false,"content":"### بطاقة 1\\nشرح عربي مفصل مع جدول مقارنة ومثال...","contentEn":"### Card 1\\nDetailed English explanation with table and example...","flashcards":"Term : التعريف بالعربي","flashcardsEn":"Term : English definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}]}]}`;
       }
       if (type === 'lesson') {
-        return `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nأخرج درساً واحداً شاملاً بكل جزئياته (بدون تقييد بعدد البطاقات أو الأسئلة) بهذا الهيكل:\n{"grade":"{gradeCode}","unitTitleAr":"اسم الوحدة","unitTitleEn":"Unit Title","lesson":{"titleAr":"...","titleEn":"...","videoUrl":"","examDurationMinutes":15,"labType":"Python 3","certified":false,"content":"### بطاقة 1\\n...","contentEn":"### Card 1\\n...","flashcards":"Term : تعريف","flashcardsEn":"Term : definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"easy","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}}`;
+        return `أنت مهندس المناهج ثنائية اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\nنوع المعمل الافتراضي لهذه المرحلة: {defaultLabType}.\n{baseRules}\nأخرج درساً واحداً شاملاً بكل جزئياته (بدون تقييد بعدد البطاقات أو الأسئلة، ومع جداول مقارنة وأمثلة عملية وصناديق كود) بهذا الهيكل:\n{"grade":"{gradeCode}","unitTitleAr":"اسم الوحدة","unitTitleEn":"Unit Title","lesson":{"titleAr":"...","titleEn":"...","videoUrl":"","examDurationMinutes":15,"labType":"{defaultLabType}","certified":false,"content":"### بطاقة 1\\n...","contentEn":"### Card 1\\n...","flashcards":"Term : تعريف","flashcardsEn":"Term : definition","starterCode":"# code","questions":[{"type":"MCQ","difficulty":"easy","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}}`;
       }
       if (type === 'questions') {
         return `أنت خبير التقييم ثنائي اللغة لمنصة Mr Eslam Academy.\nالمرحلة: {gradeName} (كود: {gradeCode}).\n{baseRules}\nأخرج أسئلة شاملة (اختيار من متعدد + صح وخطأ + مقالي) جاهزة للاستيراد في بنك الأسئلة المنفصل بهذا الهيكل:\n{"questions":[{"grade":"{gradeCode}","category":"بنك أسئلة","type":"MCQ","difficulty":"medium","questionAr":"...","questionEn":"...","options":["أ","ب","ج","د"],"optionsEn":["A","B","C","D"],"correctAnswer":"A","keywords":"","explanationAr":"...","explanationEn":"..."}]}`;
@@ -1582,9 +1842,11 @@
     function renderPromptWithVariables(template, gradeCode) {
       const code = gradeCode || ui.curriculumGrade || 'm1';
       const gradeName = getGradeDisplayName(code);
+      const defaultLabType = getDefaultLabTypeForGrade(code);
       return String(template || '')
         .replace(/\{gradeName\}/g, gradeName)
         .replace(/\{gradeCode\}/g, code)
+        .replace(/\{defaultLabType\}/g, defaultLabType)
         .replace(/\{baseRules\}/g, PROMPT_BASE_RULES);
     }
 
@@ -1624,6 +1886,7 @@
             <div class="flex flex-wrap gap-1.5 font-mono" dir="ltr">
               <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{gradeName}</span>
               <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{gradeCode}</span>
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{defaultLabType}</span>
               <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">{baseRules}</span>
             </div>
           </div>
@@ -1727,6 +1990,7 @@
       try {
         const data = JSON.parse(raw);
         const grade = data.grade || ui.curriculumGrade || (getGradeLevels()[0]?.id || 'm1');
+        const defaultLab = getDefaultLabTypeForGrade(grade);
         let addedLessons = 0;
 
         if (Array.isArray(data.units)) {
@@ -1742,7 +2006,7 @@
                 titleEn: l.titleEn || l.titleAr || 'New Lesson',
                 videoUrl: l.videoUrl || '',
                 examDurationMinutes: Number(l.examDurationMinutes) || 0,
-                labType: l.labType || 'Python 3',
+                labType: l.labType || defaultLab,
                 certified: !!l.certified,
                 content: l.content || '',
                 contentEn: l.contentEn || '',
@@ -1769,7 +2033,7 @@
             titleEn: l.titleEn || l.titleAr || 'New Lesson',
             videoUrl: l.videoUrl || '',
             examDurationMinutes: Number(l.examDurationMinutes) || 0,
-            labType: l.labType || 'Python 3',
+            labType: l.labType || defaultLab,
             certified: !!l.certified,
             content: l.content || '',
             contentEn: l.contentEn || '',
@@ -1780,7 +2044,7 @@
           });
           addedLessons = 1;
         } else if (Array.isArray(data.questions)) {
-          const qs = normalizeQuestionsArray(data.questions).map(q => ({ ...q, id: uid('sq'), grade, category: 'مستورد', createdAt: Date.now() }));
+          const qs = normalizeQuestionsArray(data.questions).map(q => ({ ...q, id: uid('sq'), grade, unitId: q.unitId || '', category: 'مستورد', createdAt: Date.now() }));
           state.standaloneQuestions = [...qs, ...(state.standaloneQuestions || [])];
           saveState();
           closeModal();
@@ -1815,6 +2079,7 @@
       openConfirmModal(tPlain('حذف هذه الوحدة وجميع دروسها؟', 'Delete this unit and all its lessons?'), () => {
         state.units = state.units.filter(u => u.id !== unitId);
         state.lessons = state.lessons.filter(l => l.unitId !== unitId);
+        (state.standaloneQuestions || []).forEach(q => { if (q.unitId === unitId) q.unitId = ''; });
         saveState();
         renderApp();
       });
@@ -1830,6 +2095,7 @@
 
     function openLessonEditorModal(unitId, lessonId = '') {
       const existing = lessonId ? (state.lessons || []).find(l => l.id === lessonId) : null;
+      const effectiveLab = existing ? (existing.labType || getDefaultLabTypeForGrade(existing.grade)) : getDefaultLabTypeForGrade(ui.curriculumGrade);
       openModal(`
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <h3 class="font-black text-sm">${existing ? '✏️ ' + t('تعديل الدرس', 'Edit Lesson') : '➕ ' + t('إضافة درس جديد', 'Add New Lesson')}</h3>
@@ -1843,13 +2109,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input id="le-vid" dir="ltr" value="${escapeHtml(existing?.videoUrl || '')}" placeholder="رابط الفيديو (YouTube / Drive / MP4)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800" />
             <select id="le-lab" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              <option value="Python 3" ${(!existing || existing.labType === 'Python 3') ? 'selected' : ''}>Python 3</option>
-              <option value="HTML/CSS/JS" ${(existing && existing.labType === 'HTML/CSS/JS') ? 'selected' : ''}>HTML/CSS/JS</option>
+              <option value="Python 3" ${effectiveLab === 'Python 3' ? 'selected' : ''}>🐍 Python 3</option>
+              <option value="HTML/CSS/JS" ${effectiveLab === 'HTML/CSS/JS' ? 'selected' : ''}>🌐 HTML/CSS/JS</option>
+              <option value="none" ${effectiveLab === 'none' ? 'selected' : ''}>${tAttr('🚫 بدون معمل', '🚫 No Lab')}</option>
             </select>
             <input id="le-dur" type="number" min="0" value="${escapeHtml(existing?.examDurationMinutes ?? 10)}" placeholder="مدة الامتحان (دقيقة)" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           </div>
-          <textarea id="le-car" rows="4" placeholder="بطاقات الشرح بالعربي (ابدأ كل بطاقة بـ ### العنوان)" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(existing?.content || '')}</textarea>
-          <textarea id="le-cen" dir="ltr" rows="4" placeholder="Explanation cards in English (start each card with ### Title)" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(existing?.contentEn || '')}</textarea>
+          <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">💡 ${t('يدعم الشرح الآن: الجداول (| عمود | عمود |)، صناديق الأمثلة (> مثال:) والملاحظات (> ملاحظة:)، وصناديق الأكواد.', 'Rich notes supported: Markdown Tables, Callouts (> Example: / > Note:), and Code Blocks.')}</p>
+          <textarea id="le-car" rows="5" placeholder="بطاقات الشرح بالعربي (ابدأ كل بطاقة بـ ### العنوان)" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(existing?.content || '')}</textarea>
+          <textarea id="le-cen" dir="ltr" rows="5" placeholder="Explanation cards in English (start each card with ### Title)" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(existing?.contentEn || '')}</textarea>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <textarea id="le-far" rows="3" placeholder="مصطلحات 3D بالعربي (Term : التعريف)" class="p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(existing?.flashcards || '')}</textarea>
             <textarea id="le-fen" dir="ltr" rows="3" placeholder="3D Flashcards EN (Term : Definition)" class="p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800">${escapeHtml(existing?.flashcardsEn || '')}</textarea>
@@ -1877,7 +2145,7 @@
         titleAr: titleAr || titleEn,
         titleEn: titleEn || titleAr,
         videoUrl: (document.getElementById('le-vid')?.value || '').trim(),
-        labType: document.getElementById('le-lab')?.value || 'Python 3',
+        labType: document.getElementById('le-lab')?.value || getDefaultLabTypeForGrade(existing ? existing.grade : ui.curriculumGrade),
         examDurationMinutes: Math.max(0, parseInt(document.getElementById('le-dur')?.value || '0', 10) || 0),
         certified: !!document.getElementById('le-cert')?.checked,
         content: document.getElementById('le-car')?.value || '',
@@ -1920,19 +2188,33 @@
       return Array.from(set);
     }
 
+    function updateUnitSelectOptions(gradeSelectId, unitSelectId, selectedUnitId = '') {
+      const grade = document.getElementById(gradeSelectId)?.value || '';
+      const unitSel = document.getElementById(unitSelectId);
+      if (!unitSel) return;
+      const units = (state.units || []).filter(u => u.grade === grade);
+      unitSel.innerHTML = `<option value="">${tAttr('غير مربوط بوحدة (بنك عام)', 'Not linked to a unit')}</option>` +
+        units.map(u => `<option value="${u.id}" ${selectedUnitId === u.id ? 'selected' : ''}>📁 ${escapeHtml(tPlain(u.titleAr, u.titleEn))}</option>`).join('');
+    }
+
     function openStandaloneQuestionModal(qId = '') {
       const existing = qId ? (state.standaloneQuestions || []).find(q => q.id === qId) : null;
+      const initGrade = existing?.grade || ui.curriculumGrade || (getGradeLevels()[0]?.id || 'm1');
+      const gradeUnits = (state.units || []).filter(u => u.grade === initGrade);
       openModal(`
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 class="font-black text-sm">${existing ? '✏️ ' + t('تعديل سؤال في البنك المنفصل', 'Edit Standalone Question') : '➕ ' + t('إضافة سؤال لبنك الأسئلة المنفصل (غير تابع لدرس)', 'Add Standalone Question (Independent)')}</h3>
+          <h3 class="font-black text-sm">${existing ? '✏️ ' + t('تعديل سؤال في البنك المنفصل', 'Edit Standalone Question') : '➕ ' + t('إضافة سؤال لبنك الأسئلة المنفصل (ويمكن ربطه بوحدة)', 'Add Standalone Question (Optional Unit Link)')}</h3>
           <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
         </div>
         <div class="p-4 overflow-y-auto space-y-3 text-xs">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            <select id="sq-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              ${getGradeLevels().map(g => `<option value="${g.id}" ${(existing?.grade || ui.curriculumGrade) === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+            <select id="sq-grade" onchange="updateUnitSelectOptions('sq-grade','sq-unit','')" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              ${getGradeLevels().map(g => `<option value="${g.id}" ${initGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
             </select>
-            <input id="sq-cat" value="${escapeHtml(existing?.category || 'مراجعة عامة')}" placeholder="${tAttr('تصنيف / موضوع', 'Category / Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+            <select id="sq-unit" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <option value="">${tAttr('غير مربوط بوحدة (بنك عام)', 'Not linked to a unit')}</option>
+              ${gradeUnits.map(u => `<option value="${u.id}" ${(existing?.unitId || '') === u.id ? 'selected' : ''}>📁 ${escapeHtml(tPlain(u.titleAr, u.titleEn))}</option>`).join('')}
+            </select>
             <select id="sq-type" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
               <option value="MCQ" ${(!existing || getQuestionType(existing) === 'MCQ') ? 'selected' : ''}>اختيارات (MCQ)</option>
               <option value="TF" ${(existing && getQuestionType(existing) === 'TF') ? 'selected' : ''}>صح وخطأ (TF)</option>
@@ -1945,6 +2227,7 @@
               <option value="hard" ${existing?.difficulty === 'hard' ? 'selected' : ''}>صعب (Hard)</option>
             </select>
           </div>
+          <input id="sq-cat" value="${escapeHtml(existing?.category || 'مراجعة عامة')}" placeholder="${tAttr('تصنيف / موضوع', 'Category / Tag')}" class="w-full px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           <textarea id="sq-qar" rows="2" placeholder="نص السؤال بالعربي" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">${escapeHtml(existing?.questionAr || '')}</textarea>
           <textarea id="sq-qen" dir="ltr" rows="2" placeholder="Question text in English" class="w-full p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">${escapeHtml(existing?.questionEn || '')}</textarea>
           <div class="grid grid-cols-2 gap-2">
@@ -1973,6 +2256,7 @@
       const qObj = {
         id: qId || uid('sq'),
         grade: document.getElementById('sq-grade').value,
+        unitId: document.getElementById('sq-unit')?.value || '',
         category: (document.getElementById('sq-cat').value || '').trim() || 'مراجعة عامة',
         type,
         difficulty: document.getElementById('sq-diff').value,
@@ -2010,15 +2294,21 @@
     }
 
     function openImportStandaloneQuestionsModal() {
+      const initGrade = ui.curriculumGrade || (getGradeLevels()[0]?.id || 'm1');
+      const gradeUnits = (state.units || []).filter(u => u.grade === initGrade);
       openModal(`
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <h3 class="font-black text-sm">📥 ${t('استيراد أسئلة JSON مباشرة لبنك الأسئلة المنفصل', 'Import JSON Directly into Standalone Q-Bank')}</h3>
           <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
         </div>
         <div class="p-4 space-y-3 text-xs overflow-y-auto">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select id="imp-sq-grade" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
-              ${getGradeLevels().map(g => `<option value="${g.id}" ${ui.curriculumGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="imp-sq-grade" onchange="updateUnitSelectOptions('imp-sq-grade','imp-sq-unit','')" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              ${getGradeLevels().map(g => `<option value="${g.id}" ${initGrade === g.id ? 'selected' : ''}>${escapeHtml(tPlain(g.ar, g.en))}</option>`).join('')}
+            </select>
+            <select id="imp-sq-unit" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+              <option value="">${tAttr('غير مربوط بوحدة (بنك عام)', 'Not linked to a unit')}</option>
+              ${gradeUnits.map(u => `<option value="${u.id}">📁 ${escapeHtml(tPlain(u.titleAr, u.titleEn))}</option>`).join('')}
             </select>
             <input id="imp-sq-cat" value="بنك مستورد" placeholder="${tAttr('تصنيف المجموعة', 'Category Tag')}" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
           </div>
@@ -2037,6 +2327,7 @@
         const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
         if (!list.length) throw new Error('No questions array found');
         const grade = document.getElementById('imp-sq-grade').value;
+        const unitId = document.getElementById('imp-sq-unit')?.value || '';
         const category = (document.getElementById('imp-sq-cat').value || '').trim() || 'بنك مستورد';
         if (!Array.isArray(state.standaloneQuestions)) state.standaloneQuestions = [];
 
@@ -2044,6 +2335,7 @@
           ...q,
           id: uid('sq'),
           grade: q.grade || grade,
+          unitId: q.unitId || unitId,
           category: q.category || category,
           createdAt: Date.now()
         }));
@@ -2408,7 +2700,7 @@
 
         if (alsoSaveToBank) {
           if (!Array.isArray(state.standaloneQuestions)) state.standaloneQuestions = [];
-          const bankCopies = questions.map(q => ({ ...q, id: uid('sq'), grade: targetGrade, category: titleAr, createdAt: Date.now() }));
+          const bankCopies = questions.map(q => ({ ...q, id: uid('sq'), grade: targetGrade, unitId: '', category: titleAr, createdAt: Date.now() }));
           state.standaloneQuestions = [...bankCopies, ...state.standaloneQuestions];
         }
 
@@ -3112,7 +3404,6 @@
       r.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          // 1) Draw at working resolution for clean edge matting
           const workMaxW = 640, workMaxH = 280;
           const workRatio = Math.min(workMaxW / img.width, workMaxH / img.height, 1);
           const w = Math.max(1, Math.round(img.width * workRatio));
@@ -3126,7 +3417,6 @@
           const imgData = wCtx.getImageData(0, 0, w, h);
           const data = imgData.data;
 
-          // 2) Sample the 4 corners to detect if image already has transparency or solid bg
           const cornerPts = [
             [0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1],
             [Math.min(3, w - 1), Math.min(3, h - 1)],
@@ -3146,7 +3436,6 @@
             }
           });
 
-          // 3) Remove solid background (works for both black and white/paper backgrounds)
           if (transparentCorners < 3 && solidCount > 0) {
             const bgR = sumR / solidCount;
             const bgG = sumG / solidCount;
@@ -3168,7 +3457,6 @@
             wCtx.putImageData(imgData, 0, 0);
           }
 
-          // 4) Auto-trim empty transparent margins so signature renders crisp & well-sized
           let minX = w, minY = h, maxX = -1, maxY = -1;
           for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
@@ -3187,7 +3475,6 @@
           const cropW = maxX >= minX ? Math.min(w - cropX, (maxX - minX + 1) + pad * 2) : w;
           const cropH = maxY >= minY ? Math.min(h - cropY, (maxY - minY + 1) + pad * 2) : h;
 
-          // 5) Export final transparent PNG scaled cleanly for certificate & cloud storage
           const maxOutW = 420, maxOutH = 160;
           const outRatio = Math.min(maxOutW / cropW, maxOutH / cropH, 1);
           const outCanvas = document.createElement('canvas');
@@ -3329,16 +3616,21 @@
       const list = getGradeLevels();
       openModal(`
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 class="font-black text-sm">📚 ${t('إدارة الصفوف والمراحل الدراسية', 'Manage Grade Levels & Courses')}</h3>
+          <h3 class="font-black text-sm">📚 ${t('إدارة الصفوف والمراحل الدراسية ونوع المعمل', 'Manage Grade Levels & Default Lab')}</h3>
           <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-black">✕</button>
         </div>
         <div class="p-4 overflow-y-auto space-y-4 text-xs">
           <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-2.5">
             <h4 class="font-black text-emerald-700 dark:text-emerald-400">➕ ${t('إضافة صف أو كورس جديد', 'Add New Grade / Course')}</h4>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               <input id="gl-new-ar" placeholder="${tAttr('الاسم بالعربي (مثلاً: الصف الثاني الثانوي)', 'Arabic Name')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
               <input id="gl-new-en" dir="ltr" placeholder="English Name (e.g. Sec 2)" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold" />
-              <input id="gl-new-id" dir="ltr" placeholder="${tAttr('كود مختصر اختياري (مثلاً: s2)', 'Short Code (e.g. s2)')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono font-bold" />
+              <input id="gl-new-id" dir="ltr" placeholder="${tAttr('كود مختصر (مثلاً: s2)', 'Short Code (e.g. s2)')}" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono font-bold" />
+              <select id="gl-new-lab" class="px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-bold">
+                <option value="Python 3">🐍 Python 3</option>
+                <option value="HTML/CSS/JS">🌐 HTML/CSS/JS</option>
+                <option value="none">${tAttr('🚫 بدون معمل', '🚫 No Lab')}</option>
+              </select>
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="addGradeLevel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">➕ ${t('إضافة وحفظ على السحابة', 'Add & Sync')}</button>
@@ -3350,10 +3642,11 @@
             ${list.map((g, idx) => {
               const st = getGradeUsageStats(g.id);
               const totalLinked = st.students + st.units + st.lessons + st.questions + st.exams;
+              const defLab = g.defaultLabType || getDefaultLabTypeForGrade(g.id);
               return `
                 <div class="p-3 rounded-2xl border space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
                       <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-black" dir="ltr">${escapeHtml(g.id)}</span>
                       <span class="text-[10px] font-bold text-slate-500">👥 ${st.students} • 📚 ${st.lessons} • 🗃️ ${st.questions} • 🏆 ${st.exams}</span>
                     </div>
@@ -3364,20 +3657,47 @@
                       <button type="button" onclick="deleteGradeLevel('${escapeHtml(g.id)}')" title="${totalLinked ? tAttr('يحتوي على بيانات مرتبطة', 'Has linked data') : tAttr('حذف', 'Delete')}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-black">🗑️</button>
                     </div>
                   </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-center">
                     <input id="gl-ar-${escapeHtml(g.id)}" value="${escapeHtml(g.ar)}" class="px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
                     <input id="gl-en-${escapeHtml(g.id)}" dir="ltr" value="${escapeHtml(g.en)}" class="px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold" />
+                    <select id="gl-lab-${escapeHtml(g.id)}" class="px-3 py-1.5 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                      <option value="Python 3" ${defLab === 'Python 3' ? 'selected' : ''}>🐍 Python 3</option>
+                      <option value="HTML/CSS/JS" ${defLab === 'HTML/CSS/JS' ? 'selected' : ''}>🌐 HTML/CSS/JS</option>
+                      <option value="none" ${defLab === 'none' ? 'selected' : ''}>${tAttr('🚫 بدون معمل', '🚫 No Lab')}</option>
+                    </select>
+                    <button type="button" onclick="applyGradeLabToAllLessons('${escapeHtml(g.id)}')" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-[11px]">⚡ ${t('تطبيق على الدروس', 'Apply to Lessons')}</button>
                   </div>
                 </div>`;
             }).join('')}
           </div>
         </div>
-      `, 'max-w-2xl');
+      `, 'max-w-3xl');
+    }
+
+    function applyGradeLabToAllLessons(gradeId) {
+      const labType = document.getElementById(`gl-lab-${gradeId}`)?.value || getDefaultLabTypeForGrade(gradeId);
+      if (!Array.isArray(state.gradeLevels) || !state.gradeLevels.length) {
+        state.gradeLevels = DEFAULT_GRADES.map(g => ({ ...g }));
+      }
+      const g = state.gradeLevels.find(x => x.id === gradeId);
+      if (g) g.defaultLabType = labType;
+      let updated = 0;
+      (state.lessons || []).forEach(l => {
+        if (l.grade === gradeId) {
+          l.labType = labType;
+          updated++;
+        }
+      });
+      saveState();
+      showToast(tPlain(`تم ضبط معمل (${formatLabTypeLabel(labType)}) وتطبيقه على ${updated} درساً ☁️`, `Applied ${labType} to ${updated} lessons ☁️`), 'success');
+      renderApp();
+      openGradeLevelsManagerModal();
     }
 
     function addGradeLevel() {
       const ar = (document.getElementById('gl-new-ar')?.value || '').trim();
       const en = (document.getElementById('gl-new-en')?.value || '').trim() || ar;
+      const defaultLabType = document.getElementById('gl-new-lab')?.value || 'Python 3';
       let rawId = (document.getElementById('gl-new-id')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
       if (!ar) return showToast(tPlain('أدخل اسم الصف بالعربي أولاً', 'Enter grade Arabic name first'), 'warning');
       if (!Array.isArray(state.gradeLevels) || !state.gradeLevels.length) {
@@ -3387,7 +3707,7 @@
       if (state.gradeLevels.some(g => g.id === rawId)) {
         return showToast(tPlain('هذا الكود مستخدم بالفعل — اختر كوداً آخر', 'This code is already used — choose another'), 'warning');
       }
-      state.gradeLevels.push({ id: rawId, ar, en });
+      state.gradeLevels.push({ id: rawId, ar, en, defaultLabType });
       saveState();
       showToast(tPlain('تمت إضافة الصف الجديد ومزامنته ☁️', 'New grade added & synced ☁️'), 'success');
       renderApp();
@@ -3402,11 +3722,13 @@
       if (!g) return;
       const ar = (document.getElementById(`gl-ar-${gradeId}`)?.value || '').trim();
       const en = (document.getElementById(`gl-en-${gradeId}`)?.value || '').trim();
+      const defaultLabType = document.getElementById(`gl-lab-${gradeId}`)?.value || 'Python 3';
       if (!ar && !en) return showToast(tPlain('لا يمكن ترك اسم الصف فارغاً', 'Grade name cannot be empty'), 'warning');
       g.ar = ar || en;
       g.en = en || ar;
+      g.defaultLabType = defaultLabType;
       saveState();
-      showToast(tPlain('تم تحديث اسم الصف ☁️', 'Grade updated ☁️'), 'success');
+      showToast(tPlain('تم تحديث بيانات الصف ☁️', 'Grade updated ☁️'), 'success');
       renderApp();
       openGradeLevelsManagerModal();
     }
@@ -3596,7 +3918,10 @@
                 <p class="font-black">${escapeHtml(g.lessonTitle)}</p>
                 <p class="text-[11px] text-slate-400">${escapeHtml(g.date)} — ${g.score}/${g.total} (${g.percent}%)</p>
               </div>
-              ${g.percent >= 90 ? `<button type="button" onclick="openIssueCertificateModal('${escapeHtml(st.name)}','${escapeHtml(g.lessonTitle)}',${g.percent},'${escapeHtml(g.date)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">🎓</button>` : ''}
+              <div class="flex items-center gap-1.5">
+                ${Array.isArray(g.details) && g.details.length ? `<button type="button" onclick="openGradeReportModal('${escapeHtml(g.id)}')" class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 font-black">📋</button>` : ''}
+                ${g.percent >= 90 ? `<button type="button" onclick="openIssueCertificateModal('${escapeHtml(st.name)}','${escapeHtml(g.lessonTitle)}',${g.percent},'${escapeHtml(g.date)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">🎓</button>` : ''}
+              </div>
             </div>`).join('') : `<p class="py-6 text-center text-slate-400 font-bold">${t('لم تقم بحل أي امتحانات بعد.', 'No exams completed yet.')}</p>`}
         </div>
       `, 'max-w-lg');
@@ -3655,7 +3980,7 @@
     }
 
     // =========================================================================
-    // 14. RENDERING HELPERS & VIEWS
+    // 14. RENDERING HELPERS & VIEWS (RICH NOTES + UNIT QUESTION BANK)
     // =========================================================================
     function renderLogoBadge(sizeClass = 'w-10 h-10') {
       if (state.branding && state.branding.logoUrl) {
@@ -3674,12 +3999,123 @@
         <button type="button" onclick="toggleDark()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">${ui.dark ? '☀️' : '🌙'}</button>`;
     }
 
+    function formatInlineMdHtml(line) {
+      return escapeHtml(line || '')
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="text-emerald-700 dark:text-emerald-400 font-black">$1</strong>')
+        .replace(/`([^`]+)`/g, '<code dir="ltr" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-rose-600 dark:text-rose-400">$1</code>');
+    }
+
+    function isWideNoteCard(body) {
+      const s = String(body || '');
+      if (s.length > 340) return true;
+      if (s.includes('\x60{3}')) return true;
+      if (/^\|.+\|\s*$/m.test(s) && /^\|[\s:|-]+\|\s*$/m.test(s)) return true;
+      return false;
+    }
+
     function formatMarkdownCardHtml(raw) {
-      return escapeHtml(raw || '')
-        .replace(/\*\*(.+?)\*\*/g, '<strong class="text-emerald-700 dark:text-emerald-400">$1</strong>')
-        .replace(/`([^`]+)`/g, '<code dir="ltr" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-rose-600 dark:text-rose-400">$1</code>')
-        .replace(/^- (.+)$/gm, '<li class="ms-4 list-disc">$1</li>')
-        .replace(/\n/g, '<br/>');
+      const text = String(raw || '').replace(/\r\n/g, '\n');
+      if (!text.trim()) return '';
+
+      const codeBlocks = [];
+      const placeholderText = text.replace(/\x60{3}([a-zA-Z0-9_+-]*)\n([\s\S]*?)\x60{3}/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        const cleanLang = (lang || 'code').trim();
+        const cleanCode = String(code || '').replace(/\n$/, '');
+        const encoded = encodeURIComponent(cleanCode);
+        codeBlocks.push(`
+          <div class="my-3 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shadow-sm" dir="ltr">
+            <div class="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 text-[10px] font-black">
+              <span class="text-emerald-400 uppercase tracking-wider">${escapeHtml(cleanLang)}</span>
+              <button type="button" onclick="copyTextToClipboard('${encoded}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white transition">📋 ${t('نسخ الكود', 'Copy Code')}</button>
+            </div>
+            <pre class="p-3.5 overflow-x-auto text-[11px] leading-relaxed font-mono text-emerald-200"><code>${escapeHtml(cleanCode)}</code></pre>
+          </div>
+        `);
+        return `\n@@CODE_BLOCK_${idx}@@\n`;
+      });
+
+      const lines = placeholderText.split('\n');
+      const out = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        const cbMatch = trimmed.match(/^@@CODE_BLOCK_(\d+)@@$/);
+        if (cbMatch) {
+          out.push(codeBlocks[Number(cbMatch[1])] || '');
+          i++;
+          continue;
+        }
+
+        if (!trimmed) {
+          i++;
+          continue;
+        }
+
+        if (/^\|.+\|$/.test(trimmed) && i + 1 < lines.length && /^\|[\s:|\-]+\|$/.test(lines[i + 1].trim())) {
+          const splitRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+          const headers = splitRow(trimmed);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && /^\|.+\|$/.test(lines[i].trim())) {
+            rows.push(splitRow(lines[i]));
+            i++;
+          }
+          out.push(`
+            <div class="my-3 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+              <table class="w-full text-xs border-collapse">
+                <thead class="bg-emerald-600 text-white">
+                  <tr>
+                    ${headers.map(h => `<th class="px-3 py-2.5 text-start font-black border-e border-emerald-500/40 last:border-e-0 whitespace-nowrap">${formatInlineMdHtml(h)}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  ${rows.map((row, rIdx) => `
+                    <tr class="${rIdx % 2 === 1 ? 'bg-slate-50/80 dark:bg-slate-800/40' : ''}">
+                      ${headers.map((_, cIdx) => `<td class="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 border-e border-slate-200 dark:border-slate-800 last:border-e-0">${formatInlineMdHtml(row[cIdx] ?? '')}</td>`).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `);
+          continue;
+        }
+
+        if (trimmed.startsWith('>')) {
+          const callLines = [];
+          while (i < lines.length && lines[i].trim().startsWith('>')) {
+            callLines.push(lines[i].trim().replace(/^>\s?/, ''));
+            i++;
+          }
+          const fullCall = callLines.join('\n');
+          const isExample = /^(مثال|example|تطبيق|تجربة)/i.test(fullCall.trim());
+          const boxClass = isExample
+            ? 'border-sky-300 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-100'
+            : 'border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-950 dark:text-amber-100';
+          const icon = isExample ? '💡' : '📌';
+          out.push(`<div class="my-2.5 p-3.5 rounded-2xl border-s-4 ${boxClass} text-xs font-bold leading-relaxed">${icon} ${callLines.map(formatInlineMdHtml).join('<br/>')}</div>`);
+          continue;
+        }
+
+        if (/^[-•*]\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^[-•*]\s+/.test(lines[i].trim())) {
+            items.push(lines[i].trim().replace(/^[-•*]\s+/, ''));
+            i++;
+          }
+          out.push(`<ul class="my-1.5 space-y-1 ps-4 list-disc">${items.map(it => `<li class="leading-relaxed">${formatInlineMdHtml(it)}</li>`).join('')}</ul>`);
+          continue;
+        }
+
+        out.push(`<p class="my-1.5 leading-relaxed">${formatInlineMdHtml(trimmed)}</p>`);
+        i++;
+      }
+
+      return out.join('');
     }
 
     function parseCardsText(text) {
@@ -3802,14 +4238,15 @@
               ${r.details.map((d, idx) => `
                 <div class="p-4 rounded-2xl border ${d.isCorrect ? 'border-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-rose-300 bg-rose-50/40 dark:bg-rose-950/20'} text-xs space-y-1">
                   <p class="font-black">${idx + 1}. ${t(d.q.questionAr, d.q.questionEn)}</p>
-                  <p class="font-bold">${d.isCorrect ? '✅' : '❌'} ${t('إجابتك:', 'Your answer:')} ${escapeHtml(d.userAns || '—')}</p>
-                  ${!d.isCorrect ? `<p class="text-emerald-700 dark:text-emerald-400 font-black">✔️ ${t('الإجابة الصحيحة:', 'Correct:')} ${escapeHtml(d.q.correctAnswer)}</p>` : ''}
+                  <p class="font-bold">${d.isCorrect ? '✅' : '❌'} ${t('إجابتك:', 'Your answer:')} ${escapeHtml(formatDisplayAnswerText(d.q, d.userAns))}</p>
+                  ${!d.isCorrect ? `<p class="text-emerald-700 dark:text-emerald-400 font-black">✔️ ${t('الإجابة الصحيحة:', 'Correct:')} ${escapeHtml(formatDisplayAnswerText(d.q, d.q.correctAnswer))}</p>` : ''}
                   ${(d.q.explanationAr || d.q.explanationEn) ? `<p class="text-slate-600 dark:text-slate-300">💡 ${t(d.q.explanationAr, d.q.explanationEn)}</p>` : ''}
                 </div>`).join('')}
             </div>
           </div>`;
       }
       const draft = loadExamAnswersDraft(examEntity.id);
+      const submitId = sourceType === 'unitbank' ? ui.activeUnitBankId : examEntity.id;
       return `
         <div class="space-y-4">
           <div class="flex items-center justify-between bg-white dark:bg-slate-900 p-3.5 rounded-2xl border sticky top-16 z-20">
@@ -3866,19 +4303,136 @@
                 </div>
               </div>`;
           }).join('')}
-          <button type="button" onclick="submitExam('${escapeHtml(examEntity.id)}', false, '${sourceType}')" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg">✅ ${t('تسليم الامتحان والتصحيح الفوري', 'Submit & Grade Now')}</button>
+          <button type="button" onclick="submitExam('${escapeHtml(submitId)}', false, '${sourceType}')" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg">✅ ${t('تسليم الامتحان والتصحيح الفوري', 'Submit & Grade Now')}</button>
+        </div>`;
+    }
+
+    // ---- UNIT QUESTION BANK VIEW (PRACTICE + EXAM MODES) ----
+    function renderUnitQuestionBankView(st, unit) {
+      const allQs = getUnitBankQuestions(unit.id, 'all');
+      const shownQs = getUnitBankQuestions(unit.id, ui.unitBankTypeFilter);
+      const checkedCount = Object.values(ui.practiceAnswers || {}).filter(x => x && x.checked).length;
+      const correctPrac = Object.values(ui.practiceAnswers || {}).filter(x => x && x.checked && x.isCorrect).length;
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onclick="stopExamTimer();ui.activeUnitBankId=null;ui.examSubmitted=false;saveSession();renderApp();" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-black">↩️ ${t('العودة للوحدات والدروس', 'Back to Units')}</button>
+            <h2 class="text-sm sm:text-base font-black">🗃️ ${t('بنك أسئلة وتدريبات الوحدة:', 'Unit Question Bank:')} ${t(unit.titleAr, unit.titleEn)}</h2>
+          </div>
+
+          <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border flex flex-wrap items-center justify-between gap-3 text-xs font-black">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="ui.unitBankMode='practice';ui.examSubmitted=false;renderApp();" class="px-3.5 py-2 rounded-xl ${ui.unitBankMode === 'practice' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800'}">🎯 ${t('وضع التدريب الفوري (مع التفسير)', 'Instant Practice Mode')}</button>
+              <button type="button" onclick="ui.unitBankMode='exam';ui.examSubmitted=false;renderApp();" class="px-3.5 py-2 rounded-xl ${ui.unitBankMode === 'exam' ? 'bg-indigo-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800'}">📝 ${t('وضع اختبار شامل على الوحدة', 'Full Unit Exam Mode')}</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select onchange="ui.unitBankTypeFilter=this.value;ui.examSubmitted=false;renderApp();" class="px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 font-bold">
+                <option value="all" ${ui.unitBankTypeFilter === 'all' ? 'selected' : ''}>${tAttr('كل الأسئلة', 'All Questions')} (${allQs.length})</option>
+                <option value="MCQ" ${ui.unitBankTypeFilter === 'MCQ' ? 'selected' : ''}>${tAttr('اختيارات (MCQ)', 'MCQ')}</option>
+                <option value="TF" ${ui.unitBankTypeFilter === 'TF' ? 'selected' : ''}>${tAttr('صح وخطأ (TF)', 'True / False')}</option>
+                <option value="ESSAY" ${ui.unitBankTypeFilter === 'ESSAY' ? 'selected' : ''}>${tAttr('مقالي (ESSAY)', 'ESSAY')}</option>
+              </select>
+              ${ui.unitBankMode === 'practice' && checkedCount > 0 ? `
+                <span class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">✅ ${correctPrac} / ${checkedCount}</span>
+                <button type="button" onclick="resetPracticeAnswers()" class="px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900">↺</button>
+              ` : ''}
+            </div>
+          </div>
+
+          ${!shownQs.length ? `
+            <div class="p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border text-sm font-bold text-slate-400">
+              ${t('لا توجد أسئلة مطابقة لهذا الفلتر في هذه الوحدة بعد.', 'No matching questions in this unit yet.')}
+            </div>
+          ` : ui.unitBankMode === 'exam' ? renderExamEngineHtml(st, {
+              id: `ub_${unit.id}`,
+              titleAr: `بنك أسئلة: ${unit.titleAr || ''}`,
+              titleEn: `Unit Bank: ${unit.titleEn || unit.titleAr || ''}`,
+              examDurationMinutes: 0,
+              certified: false,
+              questions: shownQs
+            }, 'unitbank') : `
+            <div class="space-y-3">
+              ${shownQs.map((q, idx) => {
+                const stAns = (ui.practiceAnswers || {})[q.id];
+                const qType = getQuestionType(q);
+                const borderCls = stAns?.checked
+                  ? (stAns.isCorrect ? 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-rose-400 bg-rose-50/40 dark:bg-rose-950/20')
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
+                return `
+                  <div class="p-4 sm:p-5 rounded-3xl border ${borderCls} space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
+                        <span class="px-2 py-0.5 rounded bg-slate-900 text-white">#${idx + 1}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getQuestionTypeLabel(q))}</span>
+                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(q.difficulty || 'medium')}</span>
+                        ${q.lessonTitle ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">${escapeHtml(q.lessonTitle)}</span>` : ''}
+                      </div>
+                      ${stAns?.checked ? `<span class="px-2.5 py-0.5 rounded-lg text-[11px] font-black ${stAns.isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${stAns.isCorrect ? '✅ ' + t('إجابة صحيحة!', 'Correct!') : '❌ ' + t('إجابة خاطئة', 'Incorrect')}</span>` : ''}
+                    </div>
+
+                    <p class="text-sm font-black">${t(q.questionAr, q.questionEn)}</p>
+
+                    ${qType === 'ESSAY' ? `
+                      <div class="flex flex-col sm:flex-row gap-2">
+                        <textarea id="prac-essay-${escapeHtml(q.id)}" rows="2" placeholder="${tAttr('اكتب إجابتك هنا ثم اضغط تحقق...', 'Write your answer then click Check...')}" class="flex-1 p-3 rounded-2xl border bg-slate-50 dark:bg-slate-800 text-xs font-bold">${escapeHtml(stAns?.val || '')}</textarea>
+                        <button type="button" onclick="checkPracticeQuestion('${escapeHtml(q.id)}')" class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shrink-0">✔️ ${t('تحقق من إجابتي', 'Check')}</button>
+                      </div>
+                    ` : qType === 'TF' ? `
+                      <div class="grid grid-cols-2 gap-2.5">
+                        ${[
+                          { L: 'A', ar: (q.options && q.options[0]) || 'صح', en: (q.optionsEn && q.optionsEn[0]) || 'True', icon: '✅' },
+                          { L: 'B', ar: (q.options && q.options[1]) || 'خطأ', en: (q.optionsEn && q.optionsEn[1]) || 'False', icon: '❌' }
+                        ].map(ch => `
+                          <button type="button" onclick="checkPracticeQuestion('${escapeHtml(q.id)}','${ch.L}')" class="p-3 rounded-2xl border text-xs font-black transition ${stAns?.val === ch.L ? (stAns.isCorrect ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-rose-600 text-white border-rose-600') : 'bg-slate-50 dark:bg-slate-800 hover:border-emerald-500'}">
+                            ${ch.icon} ${t(ch.ar, ch.en)}
+                          </button>
+                        `).join('')}
+                      </div>
+                    ` : `
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${['A','B','C','D'].map((L, i) => {
+                          const optAr = (q.options && q.options[i]) || '';
+                          const optEn = (q.optionsEn && q.optionsEn[i]) || '';
+                          if (!optAr && !optEn) return '';
+                          const isPicked = stAns?.val === L;
+                          const btnCls = isPicked
+                            ? (stAns.isCorrect ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-rose-600 bg-rose-600 text-white')
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-emerald-500';
+                          return `
+                            <button type="button" onclick="checkPracticeQuestion('${escapeHtml(q.id)}','${L}')" class="text-start flex items-center gap-2.5 p-3 rounded-2xl border text-xs font-bold transition ${btnCls}">
+                              <span class="w-6 h-6 rounded-lg bg-white/20 border border-current flex items-center justify-center text-[11px] font-black shrink-0">${L}</span>
+                              <span>${t(optAr, optEn)}</span>
+                            </button>`;
+                        }).join('')}
+                      </div>
+                    `}
+
+                    ${stAns?.checked ? `
+                      <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/80 border text-xs space-y-1">
+                        ${!stAns.isCorrect ? `<p class="font-black text-emerald-700 dark:text-emerald-400">✔️ ${t('الإجابة الصحيحة:', 'Correct Answer:')} ${escapeHtml(formatDisplayAnswerText(q, q.correctAnswer))}</p>` : ''}
+                        ${(q.explanationAr || q.explanationEn) ? `<p class="text-slate-600 dark:text-slate-300 font-bold">💡 ${t(q.explanationAr, q.explanationEn)}</p>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>`;
+              }).join('')}
+            </div>
+          `}
         </div>`;
     }
 
     // ---- LESSON VIEW ----
     function renderLessonView(st, les) {
+      const effectiveLab = les.labType || getDefaultLabTypeForGrade(les.grade);
+      const hasLab = effectiveLab !== 'none';
       const tabs = [
         { id: 'video', label: `🎬 ${t('الفيديو', 'Video')}` },
         { id: 'notes', label: `📘 ${t('الشرح', 'Notes')}` },
         { id: 'flashcards', label: `🃏 ${t('المصطلحات 3D', 'Flashcards')}` },
         { id: 'exam', label: `📝 ${t('الامتحان', 'Exam')} (${(les.questions || []).length})` },
-        { id: 'lab', label: `💻 ${t('المعمل', 'Code Lab')}` }
+        ...(hasLab ? [{ id: 'lab', label: `💻 ${t('المعمل', 'Code Lab')}` }] : [])
       ];
+      if (!hasLab && ui.lessonTab === 'lab') ui.lessonTab = 'notes';
 
       let bodyHtml = '';
       if (ui.lessonTab === 'video') {
@@ -3902,11 +4456,14 @@
         }
         bodyHtml = cards.length ? `
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${cards.map((c, idx) => `
-              <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-                <h4 class="text-sm font-black text-emerald-700 dark:text-emerald-400">${idx + 1}. ${escapeHtml(c.title)}</h4>
-                <div class="text-xs leading-relaxed font-semibold text-slate-700 dark:text-slate-200">${formatMarkdownCardHtml(c.body)}</div>
-              </div>`).join('')}
+            ${cards.map((c, idx) => {
+              const isWide = isWideNoteCard(c.body);
+              return `
+              <div class="${isWide ? 'md:col-span-2' : ''} p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                <h4 class="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2">${idx + 1}. ${escapeHtml(c.title)}</h4>
+                <div class="text-xs sm:text-[13px] leading-relaxed font-semibold text-slate-700 dark:text-slate-200">${formatMarkdownCardHtml(c.body)}</div>
+              </div>`;
+            }).join('')}
           </div>` : `<p class="text-center py-8 text-slate-400 text-xs font-bold">${t('لا يوجد شرح نصي لهذا الدرس.', 'No notes for this lesson.')}</p>`;
       } else if (ui.lessonTab === 'flashcards') {
         const fAr = parseFlashcards(les.flashcards);
@@ -3929,8 +4486,8 @@
           </div>` : `<p class="text-center py-8 text-slate-400 text-xs font-bold">${t('لا توجد مصطلحات لهذا الدرس.', 'No flashcards for this lesson.')}</p>`;
       } else if (ui.lessonTab === 'exam') {
         bodyHtml = renderExamEngineHtml(st, les, 'lesson');
-      } else if (ui.lessonTab === 'lab') {
-        const isPy = (les.labType || 'Python 3') === 'Python 3';
+      } else if (ui.lessonTab === 'lab' && hasLab) {
+        const isPy = effectiveLab === 'Python 3';
         const codeVal = getLabDraftCode(les.id, les.starterCode || '');
         bodyHtml = `
           <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border space-y-3">
@@ -3973,6 +4530,7 @@
       const myGrades = (state.grades || []).filter(g => g.studentId === st.id);
       const activeLesson = ui.activeLessonId ? myLessons.find(l => l.id === ui.activeLessonId) : null;
       const activeStandaloneExam = ui.activeStandaloneExamId ? myStandaloneExams.find(e => e.id === ui.activeStandaloneExamId) : null;
+      const activeUnitBank = ui.activeUnitBankId ? myUnits.find(u => u.id === ui.activeUnitBankId) : null;
 
       return `
         <div class="min-h-screen flex flex-col">
@@ -3997,7 +4555,7 @@
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
-            ${activeStandaloneExam ? `
+            ${activeUnitBank ? renderUnitQuestionBankView(st, activeUnitBank) : activeStandaloneExam ? `
               <div class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <button type="button" onclick="stopExamTimer();ui.activeStandaloneExamId=null;ui.examSubmitted=false;saveSession();renderApp();" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-black">↩️ ${t('العودة للرئيسية', 'Back to Portal')}</button>
@@ -4017,7 +4575,7 @@
                       ${myStandaloneExams.map(ex => {
                         const best = myGrades.filter(g => g.lessonId === ex.id).sort((a, b) => b.percent - a.percent)[0];
                         return `
-                          <button type="button" onclick="ui.activeStandaloneExamId='${escapeHtml(ex.id)}';ui.activeLessonId=null;ui.examSubmitted=false;saveSession();renderApp();" class="text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 hover:border-emerald-500 hover:shadow-md transition space-y-2">
+                          <button type="button" onclick="ui.activeStandaloneExamId='${escapeHtml(ex.id)}';ui.activeLessonId=null;ui.activeUnitBankId=null;ui.examSubmitted=false;saveSession();renderApp();" class="text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 hover:border-emerald-500 hover:shadow-md transition space-y-2">
                             <div class="flex items-start justify-between gap-2">
                               <h4 class="text-xs font-black leading-snug">${t(ex.titleAr, ex.titleEn)}</h4>
                               ${best ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">${best.percent}%</span>` : ''}
@@ -4040,28 +4598,45 @@
                 ${myUnits.length ? myUnits.map(u => {
                   const q = (ui.studentLessonSearch || '').trim().toLowerCase();
                   const uLessons = myLessons.filter(l => l.unitId === u.id && (!q || (l.titleAr || '').toLowerCase().includes(q) || (l.titleEn || '').toLowerCase().includes(q)));
+                  const uBankCount = getUnitBankQuestions(u.id, 'all').length;
                   return `
                     <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
                       <div class="p-4 bg-slate-50 dark:bg-slate-800/50 border-b font-black text-sm flex items-center justify-between">
                         <span>📁 ${t(u.titleAr, u.titleEn)}</span>
                         <span class="text-[11px] text-slate-400">${uLessons.length} ${t('دروس', 'Lessons')}</span>
                       </div>
-                      <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        ${uLessons.length ? uLessons.map(l => {
-                          const best = myGrades.filter(g => g.lessonId === l.id).sort((a, b) => b.percent - a.percent)[0];
-                          return `
-                            <button type="button" onclick="ui.activeLessonId='${escapeHtml(l.id)}';ui.activeStandaloneExamId=null;ui.lessonTab='notes';ui.examSubmitted=false;saveSession();renderApp();" class="text-start p-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:shadow-md transition space-y-2 bg-slate-50/40 dark:bg-slate-800/30">
-                              <div class="flex items-start justify-between gap-2">
-                                <h4 class="text-xs font-black leading-snug">${t(l.titleAr, l.titleEn)}</h4>
-                                ${best ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">${best.percent}%</span>` : ''}
-                              </div>
-                              <div class="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-500">
-                                <span>💻 ${l.labType || 'Python 3'}</span>
-                                <span>• 📝 ${(l.questions || []).length} Qs</span>
-                                ${l.certified ? '<span class="text-amber-600">• 🎓</span>' : ''}
-                              </div>
-                            </button>`;
-                        }).join('') : `<p class="text-xs text-slate-400 col-span-full">${t('لا توجد دروس مطابقة.', 'No lessons.')}</p>`}
+                      <div class="p-4 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          ${uLessons.length ? uLessons.map(l => {
+                            const best = myGrades.filter(g => g.lessonId === l.id).sort((a, b) => b.percent - a.percent)[0];
+                            const effLab = l.labType || getDefaultLabTypeForGrade(l.grade);
+                            return `
+                              <button type="button" onclick="ui.activeLessonId='${escapeHtml(l.id)}';ui.activeStandaloneExamId=null;ui.activeUnitBankId=null;ui.lessonTab='notes';ui.examSubmitted=false;saveSession();renderApp();" class="text-start p-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:shadow-md transition space-y-2 bg-slate-50/40 dark:bg-slate-800/30">
+                                <div class="flex items-start justify-between gap-2">
+                                  <h4 class="text-xs font-black leading-snug">${t(l.titleAr, l.titleEn)}</h4>
+                                  ${best ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">${best.percent}%</span>` : ''}
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-500">
+                                  ${effLab !== 'none' ? `<span>${formatLabTypeLabel(effLab)} •</span>` : ''}
+                                  <span>📝 ${(l.questions || []).length} Qs</span>
+                                  ${l.certified ? '<span class="text-amber-600">• 🎓</span>' : ''}
+                                </div>
+                              </button>`;
+                          }).join('') : `<p class="text-xs text-slate-400 col-span-full">${t('لا توجد دروس مطابقة.', 'No lessons.')}</p>`}
+                        </div>
+
+                        ${uBankCount > 0 ? `
+                          <div class="p-3.5 rounded-2xl bg-gradient-to-l from-indigo-50 to-emerald-50 dark:from-indigo-950/40 dark:to-emerald-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-3">
+                            <div class="space-y-0.5">
+                              <h4 class="text-xs sm:text-sm font-black text-indigo-900 dark:text-indigo-200">🗃️ ${t('بنك أسئلة وتدريبات الوحدة', 'Unit Question Bank')} (${uBankCount} ${t('سؤال', 'Qs')})</h4>
+                              <p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${t('تدرّب سؤالاً بسؤال مع التفسير الفوري أو ادخل اختباراً شاملاً على الوحدة.', 'Practice with instant explanations or take a full unit exam.')}</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2 text-xs font-black">
+                              <button type="button" onclick="openUnitQuestionBank('${escapeHtml(u.id)}','practice')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow">🎯 ${t('تدريب فوري', 'Practice')}</button>
+                              <button type="button" onclick="openUnitQuestionBank('${escapeHtml(u.id)}','exam')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow">📝 ${t('اختبار الوحدة', 'Unit Exam')}</button>
+                            </div>
+                          </div>
+                        ` : ''}
                       </div>
                     </div>`;
                 }).join('') : `<div class="p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border text-sm font-bold text-slate-400">${t('لم يتم إضافة وحدات لهذه المرحلة بعد.', 'No units added for this grade yet.')}</div>`}
@@ -4298,10 +4873,11 @@
             <div class="space-y-3">
               ${gUnits.length ? gUnits.map(u => {
                 const uLessons = (state.lessons || []).filter(l => l.unitId === u.id);
+                const uBankCount = getUnitBankQuestions(u.id, 'all').length;
                 return `
                   <div class="rounded-2xl border overflow-hidden">
                     <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs font-black">
-                      <span>📁 ${t(u.titleAr, u.titleEn)} (${uLessons.length})</span>
+                      <span>📁 ${t(u.titleAr, u.titleEn)} (${uLessons.length} ${t('دروس', 'Lessons')} • 🗃️ ${uBankCount} ${t('سؤال', 'Qs')})</span>
                       <div class="flex gap-1.5">
                         <button type="button" onclick="openLessonEditorModal('${u.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white">➕ ${t('درس جديد', 'New Lesson')}</button>
                         <button type="button" onclick="deleteUnit('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600">🗑️</button>
@@ -4312,7 +4888,7 @@
                         <div class="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div>
                             <p class="font-black">${t(l.titleAr, l.titleEn)} ${l.certified ? '🎓' : ''}</p>
-                            <p class="text-[11px] text-slate-400">💻 ${l.labType || 'Python 3'} • 📝 ${(l.questions || []).length} Qs • ⏱️ ${l.examDurationMinutes || 0}m</p>
+                            <p class="text-[11px] text-slate-400">${formatLabTypeLabel(l.labType || getDefaultLabTypeForGrade(l.grade))} • 📝 ${(l.questions || []).length} Qs • ⏱️ ${l.examDurationMinutes || 0}m</p>
                           </div>
                           <div class="flex gap-1">
                             <button type="button" onclick="openLessonEditorModal('${u.id}','${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-black">✏️</button>
@@ -4422,6 +4998,7 @@
               <div class="space-y-2">
                 ${(ui.qbankSubTab === 'standalone' ? filteredStandalone : filteredLessonQs).map(q => {
                   const isSel = (ui.selectedBankQuestionIds || []).includes(q.id);
+                  const unitName = getUnitDisplayName(q.unitId);
                   return `
                   <div class="p-3.5 rounded-2xl border ${isSel ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20' : ''} flex flex-wrap items-start justify-between gap-2 text-xs">
                     <label class="pt-1 cursor-pointer">
@@ -4430,6 +5007,7 @@
                     <div class="space-y-1 flex-1">
                       <div class="flex flex-wrap gap-1.5 text-[10px] font-black">
                         <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${escapeHtml(getGradeDisplayName(q.grade))}</span>
+                        ${unitName ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">📁 ${escapeHtml(unitName)}</span>` : ''}
                         <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getQuestionTypeLabel(q))}</span>
                         <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${escapeHtml(q.difficulty || 'medium')}</span>
                         ${q.category ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">${escapeHtml(q.category)}</span>` : ''}
@@ -4482,8 +5060,9 @@
                   <p class="font-black">${escapeHtml(g.studentName)} <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(getGradeDisplayName(g.grade))}</span></p>
                   <p class="text-[11px] text-slate-500">${escapeHtml(g.lessonTitle)} • ${escapeHtml(g.date || '')}</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <span class="px-3 py-1 rounded-xl font-black ${g.percent >= 90 ? 'bg-emerald-100 text-emerald-800' : g.percent >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}">${g.score}/${g.total} (${g.percent}%)</span>
+                  <button type="button" onclick="openGradeReportModal('${escapeHtml(g.id)}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black">📋 ${t('تقرير', 'Report')}</button>
                   ${g.percent >= 90 ? `<button type="button" onclick="openIssueCertificateModal('${escapeHtml(g.studentName)}','${escapeHtml(g.lessonTitle)}',${g.percent},'${escapeHtml(g.date || '')}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black">🎓</button>` : ''}
                 </div>
               </div>`).join('') : `<p class="p-8 text-center text-slate-400 text-xs font-bold">${t('لا توجد درجات مسجلة بعد.', 'No grades recorded yet.')}</p>`}
@@ -4614,6 +5193,8 @@
       enterStudentPreview, exitStudentPreview, pullStateFromCloud, pushStateToCloud,
       openStandaloneLabModal, switchStandaloneLab, runPythonLabCode, runWebLabCode,
       saveLabDraft, resetLabStarter, saveExamAnswerDraft, submitExam, retryExam, stopExamTimer,
+      openUnitQuestionBank, checkPracticeQuestion, resetPracticeAnswers, updateUnitSelectOptions,
+      openGradeReportModal, toggleReportWrongOnly, sendGradeReportToParentWhatsApp, copyGradeReportText,
       launchWhatsApp, setWaAppMode, setWaDesktopMode, sendStudentWhatsAppById, toggleStudentWaSent, resetWaSentForCurrentFilter, copyStudentWhatsAppById,
       copyTextToClipboard,
       openGroupsManagerModal, addStudentGroup, updateStudentGroup, deleteStudentGroup, moveStudentToGroup,
@@ -4635,7 +5216,7 @@
       refreshCertPreview, handleCertSignatureUpload, removeCertSignature, saveCertDesigner,
       openIssueCertificateModal, downloadCanvasAsPng,
       openAdminAccountsModal, saveSuperAdminCreds, addSubAdmin, toggleSubAdmin, deleteSubAdmin,
-      openGradeLevelsManagerModal, addGradeLevel, updateGradeLevel, moveGradeLevel, deleteGradeLevel, resetDefaultGradeLevels,
+      openGradeLevelsManagerModal, addGradeLevel, updateGradeLevel, moveGradeLevel, deleteGradeLevel, resetDefaultGradeLevels, applyGradeLabToAllLessons,
       saveBrandingSettings, uploadBrandingImage, downloadFullBackup, restoreFullBackup, openFirebaseRulesModal,
       openStudentGradesModal, openMistakeBankModal, openLeaderboardModal, exportGradesExcel,
       renderApp, saveSession
